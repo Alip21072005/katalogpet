@@ -4,10 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <meta name="description" content="Katalog jual dan beli pet dengan pengelolaan stok dan slide otomatis.">
 
     <title>Pet Stock Catalog</title>
+
+    <!-- Font tebal & jelas untuk keterbacaan di layar kecil / TikTok Live -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        rel="stylesheet">
 
     <style>
         /* =========================
@@ -19,21 +24,24 @@
 
             --page: #06080c;
             --canvas: #090d14;
-            --card: #101722;
+            --card: #111926;
             --image-area: #0c121c;
 
-            --border: #253247;
-            --border-soft: #1b2739;
+            --border: #2a3952;
+            --border-soft: #1c283b;
 
-            --text: #f2f6fc;
-            --muted: #8191a8;
+            --text: #ffffff;
+            --text-soft: #e2ecfa;
+            --muted: #98a9c2;
             --blue: #59a7ff;
-            --blue-light: #b3d6ff;
+            --blue-light: #bfe0ff;
 
-            --token: #00ff40;
+            --token: #1aff53;
         }
 
-        * {
+        *,
+        *::before,
+        *::after {
             box-sizing: border-box;
         }
 
@@ -48,6 +56,7 @@
             color: var(--text);
 
             font-family:
+                "Plus Jakarta Sans",
                 Inter,
                 ui-sans-serif,
                 system-ui,
@@ -95,8 +104,8 @@
             align-items: center;
             justify-content: center;
 
-            padding: 28px;
-            gap: 20px;
+            padding: 24px;
+            gap: 18px;
         }
 
         .toolbar,
@@ -117,7 +126,7 @@
 
             color: var(--muted);
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 700;
 
             letter-spacing: 0.12em;
             text-transform: uppercase;
@@ -153,6 +162,9 @@
             position: relative;
             overflow: hidden;
 
+            display: flex;
+            flex-direction: column;
+
             background: var(--canvas);
             border: 1px solid var(--border-soft);
         }
@@ -161,7 +173,7 @@
             content: "";
 
             position: absolute;
-            z-index: 3;
+            z-index: 4;
 
             top: 0;
             left: 0;
@@ -174,6 +186,73 @@
         }
 
         /* =========================
+           CAPTURE HEADER (ROBLOX USER)
+           Visible in Screenshot Mode
+        ========================= */
+
+        .capture-header {
+            display: none;
+            flex-shrink: 0;
+
+            align-items: center;
+            justify-content: space-between;
+            gap: 1cqw;
+
+            padding: 0.65cqw 1cqw 0.45cqw;
+            background: linear-gradient(180deg, #0f1724 0%, #090d14 100%);
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        body.capture-mode .capture-header {
+            display: flex;
+        }
+
+        .capture-mode-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55cqw;
+
+            color: var(--blue-light);
+            font-size: 0.95cqw;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .capture-mode-tag::before {
+            content: "";
+            width: 0.5cqw;
+            height: 0.5cqw;
+            border-radius: 50%;
+            background: var(--token);
+            box-shadow: 0 0 8px var(--token);
+        }
+
+        .roblox-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45cqw;
+
+            padding: 0.25cqw 0.7cqw;
+            border: 1px solid #3c5880;
+            border-radius: 0.4cqw;
+            background: #132033;
+
+            color: #ffffff;
+            font-size: 1.05cqw;
+            font-weight: 800;
+            letter-spacing: 0.01em;
+        }
+
+        .roblox-badge-label {
+            color: var(--blue);
+            font-size: 0.75cqw;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        /* =========================
            GRID
            6 columns × 3 rows
            18 cards per slide
@@ -181,15 +260,16 @@
 
         .pet-grid {
             width: 100%;
-            height: 100%;
+            flex: 1;
+            min-height: 0;
 
             display: grid;
 
             grid-template-columns: repeat(6, minmax(0, 1fr));
             grid-template-rows: repeat(3, minmax(0, 1fr));
 
-            gap: 0.8cqw;
-            padding: 1.1cqw;
+            gap: 0.65cqw;
+            padding: 0.75cqw;
         }
 
         /* =========================
@@ -206,7 +286,7 @@
 
             background: var(--card);
             border: 1px solid var(--border);
-            border-radius: 0.65cqw;
+            border-radius: 0.6cqw;
         }
 
         .pet-visual {
@@ -234,7 +314,7 @@
 
             width: 60%;
             height: 1px;
-            bottom: 13%;
+            bottom: 12%;
 
             background: #233650;
             box-shadow: 0 0 28px 7px rgb(61 136 232 / 8%);
@@ -246,15 +326,15 @@
             position: absolute;
             z-index: 1;
 
-            top: 0.55cqw;
-            left: 0.6cqw;
+            top: 0.4cqw;
+            left: 0.5cqw;
 
-            color: #62758f;
+            color: #8fa4c2;
 
-            font-size: 0.5cqw;
-            font-weight: 600;
+            font-size: 0.68cqw;
+            font-weight: 800;
 
-            letter-spacing: 0.12em;
+            letter-spacing: 0.08em;
             font-variant-numeric: tabular-nums;
         }
 
@@ -271,25 +351,26 @@
             align-items: center;
             justify-content: center;
 
-            gap: 0.35cqw;
-            padding-top: 0.6cqw;
+            gap: 0.3cqw;
+            padding-top: 0.4cqw;
 
-            color: #455c79;
+            color: #567091;
         }
 
         .photo-placeholder svg {
-            width: 3.2cqw;
-            height: 3.2cqw;
+            width: 3cqw;
+            height: 3cqw;
             flex-shrink: 0;
 
-            stroke-width: 1;
+            stroke-width: 1.2;
         }
 
         .photo-placeholder span {
-            color: #697d98;
+            color: #8398b5;
 
-            font-size: 0.45cqw;
-            letter-spacing: 0.15em;
+            font-size: 0.55cqw;
+            font-weight: 700;
+            letter-spacing: 0.12em;
 
             text-transform: uppercase;
         }
@@ -301,33 +382,34 @@
 
             display: block;
 
-            padding: 1.25cqw 0.7cqw 0.4cqw;
+            padding: 0.9cqw 0.55cqw 0.3cqw;
 
             object-fit: contain;
         }
 
         /* =========================
            CARD INFORMATION
+           Optimized for 1/3 phone screen
         ========================= */
 
         .pet-info {
             flex-shrink: 0;
             min-width: 0;
 
-            padding: 0.65cqw 0.65cqw 0.6cqw;
+            padding: 0.5cqw 0.55cqw 0.48cqw;
         }
 
         .pet-name {
-            margin: 0 0 0.45cqw;
+            margin: 0 0 0.32cqw;
             overflow: hidden;
 
-            color: var(--text);
+            color: #ffffff;
 
-            font-size: 0.98cqw;
-            line-height: 1.2;
-            font-weight: 700;
+            font-size: 1.18cqw;
+            line-height: 1.15;
+            font-weight: 800;
 
-            letter-spacing: -0.035em;
+            letter-spacing: -0.025em;
 
             white-space: nowrap;
             text-overflow: ellipsis;
@@ -342,7 +424,14 @@
             flex-wrap: wrap;
             align-content: flex-start;
 
-            gap: 0.22cqw;
+            gap: 0.2cqw;
+            max-height: 2.55cqw;
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+
+        .mutation-list::-webkit-scrollbar {
+            display: none;
         }
 
         .mutation {
@@ -351,27 +440,27 @@
 
             gap: 0.22cqw;
 
-            min-height: 1.05cqw;
+            min-height: 1.12cqw;
             max-width: 100%;
 
-            padding: 0.18cqw 0.3cqw;
+            padding: 0.16cqw 0.32cqw;
 
             border: 1px solid;
             border-radius: 0.22cqw;
 
-            font-size: 0.45cqw;
+            font-size: 0.6cqw;
             line-height: 1;
-            font-weight: 700;
+            font-weight: 800;
 
-            letter-spacing: 0.025em;
+            letter-spacing: 0.02em;
             text-transform: uppercase;
         }
 
         .mutation::before {
             content: "";
 
-            width: 0.22cqw;
-            height: 0.22cqw;
+            width: 0.24cqw;
+            height: 0.24cqw;
             flex-shrink: 0;
 
             border-radius: 50%;
@@ -379,45 +468,51 @@
         }
 
         .mutation--ember {
-            color: #ffbd87;
-            background: #2a1d19;
-            border-color: #62402c;
+            color: #ffc999;
+            background: #33201a;
+            border-color: #7d5036;
         }
 
         .mutation--transcendent {
-            color: #d2b8ff;
-            background: #231d34;
-            border-color: #51416f;
+            color: #dec9ff;
+            background: #28203d;
+            border-color: #65508c;
         }
 
         .mutation--inferno {
-            color: #ff9898;
-            background: #2c191f;
-            border-color: #71333d;
+            color: #ffadad;
+            background: #361c24;
+            border-color: #8c3d49;
         }
 
         .mutation--gigantic {
-            color: #a7e4a1;
-            background: #18291d;
-            border-color: #395c3d;
+            color: #b7f2b1;
+            background: #1b3021;
+            border-color: #46734b;
         }
 
         .mutation--iridescent {
-            color: #9de8f0;
-            background: #16272e;
-            border-color: #35606c;
+            color: #aef2fa;
+            background: #192f38;
+            border-color: #417787;
         }
 
         .mutation--everchanted {
-            color: #f2b9e7;
-            background: #2b1b30;
-            border-color: #68416e;
+            color: #fac7f0;
+            background: #331f38;
+            border-color: #82508a;
+        }
+
+        .mutation--normal {
+            color: #b6c5db;
+            background: #1b2433;
+            border-color: #43536e;
         }
 
         .mutation--any {
-            color: #d5ddec;
-            background: #222b39;
-            border-color: #53627a;
+            color: #e6eeff;
+            background: #253145;
+            border-color: #5e7291;
         }
 
         /* =========================
@@ -431,15 +526,15 @@
 
             gap: 0.3cqw;
 
-            margin-top: 0.5cqw;
-            padding-top: 0.5cqw;
+            margin-top: 0.4cqw;
+            padding-top: 0.38cqw;
 
             border-top: 1px solid var(--border);
         }
 
         .pet-stats {
             display: flex;
-            gap: 0.6cqw;
+            gap: 0.55cqw;
 
             margin: 0;
         }
@@ -448,27 +543,28 @@
             display: flex;
             flex-direction: column;
 
-            gap: 0.2cqw;
+            gap: 0.14cqw;
         }
 
         .stat dt {
             color: var(--muted);
 
-            font-size: 0.43cqw;
+            font-size: 0.54cqw;
             line-height: 1;
+            font-weight: 700;
 
-            letter-spacing: 0.1em;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
         }
 
         .stat dd {
             margin: 0;
 
-            color: #dce7f7;
+            color: #ffffff;
 
-            font-size: 0.76cqw;
-            line-height: 1.15;
-            font-weight: 650;
+            font-size: 0.92cqw;
+            line-height: 1.1;
+            font-weight: 800;
 
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
@@ -477,8 +573,8 @@
         .unit {
             color: var(--muted);
 
-            font-size: 0.48cqw;
-            font-weight: 500;
+            font-size: 0.6cqw;
+            font-weight: 700;
         }
 
         .price {
@@ -490,19 +586,19 @@
 
             color: var(--blue-light);
 
-            font-size: 1.05cqw;
+            font-size: 1.28cqw;
             line-height: 1;
-            font-weight: 750;
+            font-weight: 800;
 
-            letter-spacing: -0.045em;
+            letter-spacing: -0.03em;
 
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
         }
 
         .token-icon {
-            width: 0.9cqw;
-            height: 0.9cqw;
+            width: 1.05cqw;
+            height: 1.05cqw;
             flex-shrink: 0;
 
             color: var(--token);
@@ -510,7 +606,6 @@
 
         /* =========================
            SOLD STATE
-           Controlled by stock in app.js
         ========================= */
 
         .sold-label {
@@ -519,12 +614,12 @@
 
         .pet-card.is-sold .pet-visual>.photo-placeholder,
         .pet-card.is-sold .pet-image {
-            opacity: 0.3;
+            opacity: 0.28;
             filter: grayscale(1);
         }
 
         .pet-card.is-sold .pet-info {
-            opacity: 0.5;
+            opacity: 0.48;
         }
 
         .pet-card.is-sold .sold-label {
@@ -537,20 +632,20 @@
             align-items: center;
             justify-content: center;
 
-            color: #f3f6fc;
+            color: #ffffff;
 
-            font-size: 1.45cqw;
+            font-size: 1.65cqw;
             font-weight: 800;
-            letter-spacing: 0.17em;
+            letter-spacing: 0.16em;
 
-            background: rgb(5 9 15 / 30%);
+            background: rgb(5 9 15 / 38%);
         }
 
         .sold-label span {
-            padding: 0.35cqw 0.65cqw;
+            padding: 0.3cqw 0.65cqw;
 
-            border-top: 2px solid #8f9db0;
-            border-bottom: 2px solid #8f9db0;
+            border-top: 2px solid #b5c4d8;
+            border-bottom: 2px solid #b5c4d8;
 
             transform: rotate(-9deg);
         }
@@ -562,46 +657,40 @@
         ========================= */
 
         .buy-card .pet-visual {
-            padding-top: 1.1cqw;
+            padding-top: 1cqw;
         }
 
         .trade-you {
             position: absolute;
             z-index: 1;
 
-            top: 0.45cqw;
+            top: 0.38cqw;
             left: 50%;
 
             transform: translateX(-50%);
 
-            color: #b3d6ff;
+            color: #bfe0ff;
 
-            font-size: 0.65cqw;
+            font-size: 0.78cqw;
             font-weight: 800;
-            letter-spacing: 0.16em;
+            letter-spacing: 0.14em;
         }
 
         .buy-card .pet-image {
-            padding-top: 0.3cqw;
-        }
-
-        .buy-card .mutation-list {
-            max-height: 2.7cqw;
-            overflow: auto;
-
-            scrollbar-width: thin;
+            padding-top: 0.25cqw;
         }
 
         .buy-weight {
-            margin-top: 0.4cqw;
+            margin-top: 0.34cqw;
 
             color: var(--muted);
-            font-size: 0.56cqw;
+            font-size: 0.72cqw;
+            font-weight: 700;
         }
 
         .buy-weight span {
-            color: var(--text);
-            font-weight: 650;
+            color: #ffffff;
+            font-weight: 800;
         }
 
         .buy-offer {
@@ -611,16 +700,16 @@
 
             gap: 0.4cqw;
 
-            margin-top: 0.45cqw;
-            padding-top: 0.45cqw;
+            margin-top: 0.36cqw;
+            padding-top: 0.36cqw;
 
             border-top: 1px solid var(--border);
         }
 
         .trade-me {
-            color: #a7e4a1;
+            color: #b7f2b1;
 
-            font-size: 0.65cqw;
+            font-size: 0.78cqw;
             font-weight: 800;
             letter-spacing: 0.12em;
         }
@@ -641,13 +730,13 @@
             gap: 1cqw;
 
             color: var(--muted);
-            font-size: 1.1cqw;
+            font-size: 1.2cqw;
             text-align: center;
         }
 
         .catalog-empty strong {
-            color: #dce7f7;
-            font-size: 2cqw;
+            color: #ffffff;
+            font-size: 2.1cqw;
         }
 
         /* =========================
@@ -701,6 +790,7 @@
 
         .slide-counter span {
             color: #dae7fa;
+            font-weight: 700;
         }
 
         .auto-button {
@@ -719,8 +809,32 @@
         }
 
         /* =========================
-           CAPTURE MODE
+           CAPTURE MODE & TOAST
         ========================= */
+
+        .capture-toast {
+            position: fixed;
+            z-index: 50;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+
+            padding: 10px 16px;
+            border: 1px solid #3d5a82;
+            border-radius: 999px;
+            background: rgb(13 22 36 / 94%);
+            color: #e6f0ff;
+            font-size: 12px;
+            font-weight: 600;
+            box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+
+            transition: opacity 0.4s ease;
+            pointer-events: none;
+        }
+
+        .capture-toast.is-fading {
+            opacity: 0;
+        }
 
         body.capture-mode {
             background: var(--canvas);
@@ -796,8 +910,13 @@
             .toolbar,
             .slide-controls,
             .admin-tools,
-            .admin-panel {
+            .admin-panel,
+            .capture-toast {
                 display: none !important;
+            }
+
+            .capture-header {
+                display: flex !important;
             }
 
             .catalog {
@@ -817,18 +936,15 @@
         <defs>
             <!-- Generic token icon -->
             <symbol id="icon-token" viewBox="0 0 24 24">
-                <path d="M12 2 21 7v10l-9 5-9-5V7Z" fill="currentColor" fill-opacity=".12" stroke="currentColor"
-                    stroke-width="1.5" />
-
-                <path d="m12 7 5 5-5 5-5-5Z" fill="none" stroke="currentColor" stroke-width="1.5" />
+                <path d="M12 2 21 7v10l-9 5-9-5V7Z" fill="currentColor" fill-opacity=".16" stroke="currentColor"
+                    stroke-width="1.8" />
+                <path d="m12 7 5 5-5 5-5-5Z" fill="none" stroke="currentColor" stroke-width="1.8" />
             </symbol>
 
             <!-- Photo placeholder icon -->
             <symbol id="icon-photo" viewBox="0 0 64 64">
                 <rect x="9" y="9" width="46" height="46" rx="12" fill="none" stroke="currentColor" />
-
                 <circle cx="24" cy="24" r="5" fill="none" stroke="currentColor" />
-
                 <path d="m12 46 14-13 10 8 8-10 9 12" fill="none" stroke="currentColor" stroke-linecap="round"
                     stroke-linejoin="round" />
             </symbol>
@@ -848,18 +964,20 @@
             </div>
         </header>
 
-        <!--
-            app.js inserts:
-            - Jual Pet / Beli Pet navigation
-            - Manage stock / Manage wanted pets button
-            - Screenshot mode button
-            before this catalog.
-        -->
-
         <!-- Screenshot / live canvas -->
         <section class="catalog" aria-label="Pet stock catalog">
+            <!-- Header khusus saat Screenshot Mode -->
+            <div class="capture-header" id="capture-header">
+                <span class="capture-mode-tag" id="capture-header-title">
+                    Selling Pet Catalog
+                </span>
+                <div class="roblox-badge">
+                    <span class="roblox-badge-label">Roblox</span>
+                    <span>@sonjoritan12</span>
+                </div>
+            </div>
+
             <div class="pet-grid">
-                <!-- Replaced by app.js after loading browser data -->
                 <div class="catalog-empty">
                     <strong>Loading catalog...</strong>
                     <span>Memuat data pet dari browser.</span>
@@ -867,7 +985,7 @@
             </div>
         </section>
 
-        <!-- Replaced and controlled by app.js -->
+        <!-- Slide controls -->
         <nav class="slide-controls" aria-label="Catalog slides">
             <button class="slide-button" type="button" data-page="previous" aria-label="Previous slide" disabled>
                 &#8592;
@@ -882,7 +1000,6 @@
             </button>
         </nav>
 
-        <!-- app.js appends the management panel here -->
         <noscript>
             <p>
                 Aktifkan JavaScript untuk menggunakan katalog dan
@@ -890,6 +1007,10 @@
             </p>
         </noscript>
     </main>
+
+    <div class="capture-toast" id="capture-toast" hidden>
+        Mode Screenshot Aktif (@sonjoritan12) · Tekan ESC atau klik 2x untuk keluar
+    </div>
 
     <script src="app.js"></script>
 </body>

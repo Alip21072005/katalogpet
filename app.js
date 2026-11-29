@@ -28,7 +28,7 @@
 
   let db;
   let state = {
-    version: 2,
+    version: 3,
     pets: [],
     requests: [],
     photos: [],
@@ -41,6 +41,7 @@
   let ready = false;
   let slideTimer = null;
   let slideAnimation = null;
+  let toastTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -68,8 +69,12 @@
   const getPageCount = () =>
     Math.max(1, Math.ceil(getItems().length / PAGE_SIZE));
 
-  const mutationClass = (mutation) =>
-    MUTATIONS.includes(mutation) ? mutation.toLowerCase() : "any";
+  const mutationClass = (mutation) => {
+    const lower = String(mutation ?? "").toLowerCase();
+    if (MUTATIONS.includes(mutation)) return lower;
+    if (lower === "normal") return "normal";
+    return "any";
+  };
 
   // -------------------------
   // ADMIN STYLES
@@ -78,10 +83,6 @@
   const style = document.createElement("style");
 
   style.textContent = `
-    [hidden] {
-      display: none !important;
-    }
-
     .admin-tools {
       width: min(100%, 1440px);
       display: flex;
@@ -110,7 +111,13 @@
       color: #e5efff;
       font: inherit;
       font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
 
     .admin-btn:hover,
@@ -133,6 +140,19 @@
       color: #ffb1bd;
     }
 
+    .admin-btn.link-external {
+      background: #13283d;
+      border-color: #3a6496;
+      color: #9ed0ff;
+      font-size: 12px;
+      padding: 8px 12px;
+    }
+
+    .admin-btn.link-external:hover {
+      background: #1a3754;
+      color: #ffffff;
+    }
+
     button:disabled {
       opacity: .45;
       cursor: not-allowed;
@@ -146,13 +166,22 @@
       border-radius: 16px;
     }
 
+    .admin-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
     .admin-heading {
-      margin: 0 0 8px;
+      margin: 0 0 6px;
       font-size: 22px;
     }
 
     .admin-note {
-      margin: 0 0 18px;
+      margin: 0;
       color: #8191a8;
       font-size: 13px;
       line-height: 1.6;
@@ -176,6 +205,7 @@
       gap: 7px;
       color: #adbed5;
       font-size: 12px;
+      font-weight: 600;
     }
 
     .admin-field.full {
@@ -201,6 +231,10 @@
       outline-offset: 2px;
     }
 
+    .inline-check-wrap {
+      margin-top: 2px;
+    }
+
     .admin-actions {
       margin-top: 16px;
     }
@@ -211,7 +245,7 @@
     }
 
     .mutation-picker {
-      margin: 18px 0 0;
+      margin: 16px 0 0;
       padding: 14px;
       border: 1px solid #30405a;
       border-radius: 10px;
@@ -221,13 +255,20 @@
       padding: 0 6px;
       color: #adbed5;
       font-size: 12px;
+      font-weight: 600;
+    }
+
+    .mutation-hint {
+      margin: 0 0 10px;
+      color: #8191a8;
+      font-size: 12px;
     }
 
     .mutation-options {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-top: 12px;
+      margin-top: 10px;
     }
 
     .admin-check {
@@ -236,10 +277,26 @@
       gap: 8px;
       color: #ccd9ec;
       font-size: 13px;
+      cursor: pointer;
     }
 
     .admin-check input {
       accent-color: #59a7ff;
+    }
+
+    .traderie-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px dashed #355078;
+      border-radius: 10px;
+      background: #0b1320;
+      color: #9eb3cd;
+      font-size: 12px;
     }
 
     .photo-gallery {
@@ -311,6 +368,7 @@
 
     .stock-row-name {
       font-size: 14px;
+      font-weight: 700;
       overflow-wrap: anywhere;
     }
 
@@ -359,48 +417,6 @@
       color: #ff9fab;
     }
 
-    .catalog-empty {
-      grid-column: 1 / -1;
-      grid-row: 1 / -1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 1cqw;
-      color: #8191a8;
-      font-size: 1.1cqw;
-      text-align: center;
-    }
-
-    .catalog-empty strong {
-      color: #dce7f7;
-      font-size: 2cqw;
-    }
-
-    .slide-controls {
-      flex-wrap: wrap;
-    }
-
-    .slide-button:not(:disabled) {
-      cursor: pointer;
-    }
-
-    .auto-button {
-      border: 1px solid #30435f;
-      border-radius: 8px;
-      padding: 8px 10px;
-      background: #101722;
-      color: #adbed5;
-      font: inherit;
-      font-size: 11px;
-      cursor: pointer;
-    }
-
-    body.capture-mode .admin-tools,
-    body.capture-mode .admin-panel {
-      display: none !important;
-    }
-
     @media (max-width: 800px) {
       .admin-layout {
         grid-template-columns: 1fr;
@@ -412,7 +428,8 @@
     }
 
     @media (max-width: 480px) {
-      .admin-fields {
+      .admin-fields,
+      .mutation-options {
         grid-template-columns: 1fr;
       }
 
@@ -423,13 +440,6 @@
 
       .admin-tools {
         justify-content: center;
-      }
-    }
-
-    @media print {
-      .admin-tools,
-      .admin-panel {
-        display: none !important;
       }
     }
   `;
@@ -474,13 +484,24 @@
   panel.hidden = true;
 
   panel.innerHTML = `
-    <h1 class="admin-heading" id="manager-title">Stock Manager</h1>
+    <div class="admin-header-bar">
+      <div>
+        <h1 class="admin-heading" id="manager-title">Stock Manager</h1>
+        <p class="admin-note">
+          Data dan foto tersimpan di browser ini. Tutup panel untuk melanjutkan slide otomatis.
+        </p>
+      </div>
 
-    <p class="admin-note">
-      Data dan foto tersimpan hanya di browser ini.
-      Panel ini tidak dilindungi login.
-      Tutup panel untuk melanjutkan slide otomatis.
-    </p>
+      <div class="admin-actions" style="margin-top:0">
+        <button type="button" class="admin-btn" id="export-backup">
+          Export Backup (.json)
+        </button>
+        <button type="button" class="admin-btn" id="import-backup">
+          Import Backup
+        </button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </div>
+    </div>
 
     <div class="admin-layout">
       <form id="pet-form">
@@ -494,27 +515,22 @@
               maxlength="60" required placeholder="Raccoon">
           </label>
 
-          <label class="admin-field">
-            Weight (kg)
+          <div class="admin-field">
+            <label for="pet-weight">Weight (kg)</label>
             <input id="pet-weight" type="number"
               min="0.01" max="999999" step="0.01" required>
-          </label>
+            <div class="inline-check-wrap" id="any-weight-wrap" hidden>
+              <label class="admin-check">
+                <input type="checkbox" id="any-weight">
+                Any kg
+              </label>
+            </div>
+          </div>
 
           <label class="admin-field" id="stock-field">
             Stock
             <input id="pet-stock" type="number"
               min="0" max="999999" step="1" value="1" required>
-          </label>
-
-          <label class="admin-field" id="sell-mutation-field">
-            Mutation
-            <select id="pet-mutation">
-              ${MUTATIONS.map(
-                (mutation) => `
-                  <option value="${mutation}">${mutation}</option>
-                `,
-              ).join("")}
-            </select>
           </label>
 
           <label class="admin-field">
@@ -524,6 +540,27 @@
           </label>
         </div>
 
+        <!-- Multi-mutation untuk Jual Pet -->
+        <fieldset class="mutation-picker" id="sell-mutation-field">
+          <legend>Mutations (bisa pilih lebih dari satu)</legend>
+          <p class="mutation-hint">
+            Centang semua mutasi yang tersedia pada stok pet ini. Jika tidak ada yang dicentang, akan tampil sebagai <strong>Normal</strong>.
+          </p>
+
+          <div class="mutation-options" style="margin-top:0">
+            ${MUTATIONS.map(
+              (mutation) => `
+                <label class="admin-check">
+                  <input type="checkbox"
+                    name="sell-mutation" value="${mutation}">
+                  ${mutation}
+                </label>
+              `,
+            ).join("")}
+          </div>
+        </fieldset>
+
+        <!-- Multi-mutation untuk Beli Pet -->
         <fieldset class="mutation-picker" id="buy-mutation-field" hidden>
           <legend>Accepted mutations</legend>
 
@@ -565,10 +602,19 @@
             accept="image/png,image/jpeg,image/webp">
         </label>
 
-        <p class="admin-note" style="margin:8px 0">
+        <div class="traderie-box">
+          <span>Foto pet yang diinginkan tidak ada di perangkat?</span>
+          <a class="admin-btn link-external"
+            href="https://traderie.com"
+            target="_blank"
+            rel="noopener noreferrer">
+            Cari &amp; Download di Traderie.com &#8599;
+          </a>
+        </div>
+
+        <p class="admin-note" style="margin:10px 0">
           PNG, JPG atau WebP. Maksimal 5 MB per foto.
-          Pilih foto sebelum menyimpan pet.
-          Library foto dipakai bersama oleh halaman jual dan beli.
+          Pilih foto sebelum menyimpan pet. Library dipakai bersama oleh halaman jual dan beli.
         </p>
 
         <div class="photo-gallery" id="photo-gallery"></div>
@@ -655,15 +701,23 @@
   function migrateState(saved) {
     const source = saved || {};
     const pets = Array.isArray(source.pets) ? source.pets : [];
+    const requests = Array.isArray(source.requests) ? source.requests : [];
 
     return {
-      version: 2,
+      version: 3,
 
       pets: pets.map((pet) => {
-        const { age, sold, stock, ...remaining } = pet;
+        const { age, sold, stock, mutation, mutations, ...remaining } = pet;
+
+        const normalizedMutations = Array.isArray(mutations)
+          ? mutations.filter((item) => MUTATIONS.includes(item))
+          : typeof mutation === "string" && MUTATIONS.includes(mutation)
+            ? [mutation]
+            : [];
 
         return {
           ...remaining,
+          mutations: normalizedMutations,
           stock: Number.isInteger(stock)
             ? Math.max(0, Math.min(999999, stock))
             : sold
@@ -672,7 +726,15 @@
         };
       }),
 
-      requests: Array.isArray(source.requests) ? source.requests : [],
+      requests: requests.map((req) => ({
+        ...req,
+        anyWeight: Boolean(req.anyWeight),
+        weight: req.anyWeight ? null : Number(req.weight) || 1,
+        anyMutation: Boolean(req.anyMutation),
+        mutations: Array.isArray(req.mutations)
+          ? req.mutations.filter((item) => MUTATIONS.includes(item))
+          : [],
+      })),
 
       photos: Array.isArray(source.photos) ? source.photos : [],
     };
@@ -687,12 +749,19 @@
 
   function syncFormControls() {
     const buying = currentView === "buy";
+    const anyWeight = buying && $("any-weight").checked;
+
+    $("pet-weight").disabled = busy || !ready || anyWeight;
+    $("pet-weight").required = !anyWeight;
+
+    $("any-weight").disabled = busy || !ready || !buying;
 
     $("pet-stock").disabled = busy || !ready || buying;
     $("pet-stock").required = !buying;
 
-    $("pet-mutation").disabled = busy || !ready || buying;
-    $("pet-mutation").required = !buying;
+    panel.querySelectorAll('[name="sell-mutation"]').forEach((input) => {
+      input.disabled = busy || !ready || buying;
+    });
 
     $("any-mutation").disabled = busy || !ready || !buying;
 
@@ -778,6 +847,11 @@
   }
 
   function renderSellCard(pet, position) {
+    const badges =
+      Array.isArray(pet.mutations) && pet.mutations.length > 0
+        ? pet.mutations
+        : ["Normal"];
+
     return `
       <article class="pet-card${pet.stock === 0 ? " is-sold" : ""}">
         <div class="pet-visual">
@@ -792,7 +866,7 @@
           <h2 class="pet-name">${escapeHTML(pet.name)}</h2>
 
           <div class="mutation-list">
-            ${renderBadge(pet.mutation)}
+            ${badges.map(renderBadge).join("")}
           </div>
 
           <div class="pet-bottom">
@@ -820,6 +894,9 @@
 
   function renderBuyCard(pet, position) {
     const mutations = pet.anyMutation ? ["Any mutation"] : pet.mutations;
+    const weightText = pet.anyWeight
+      ? "Any kg"
+      : `${numberFormat.format(pet.weight)} kg`;
 
     return `
       <article class="pet-card buy-card">
@@ -839,7 +916,7 @@
 
           <div class="buy-weight">
             Weight:
-            <span>${numberFormat.format(pet.weight)} kg</span>
+            <span>${weightText}</span>
           </div>
 
           <div class="buy-offer">
@@ -990,7 +1067,14 @@
           ? pet.anyMutation
             ? "Any mutation"
             : pet.mutations.join(" / ")
-          : pet.mutation;
+          : pet.mutations && pet.mutations.length
+            ? pet.mutations.join(" / ")
+            : "Normal";
+
+        const weightDisplay =
+          buying && pet.anyWeight
+            ? "Any kg"
+            : `${numberFormat.format(pet.weight)} kg`;
 
         return `
           <div class="stock-row">
@@ -1001,7 +1085,7 @@
               </span>
 
               <span class="stock-row-meta">
-                ${numberFormat.format(pet.weight)} kg
+                ${weightDisplay}
                 · ${escapeHTML(mutationText)}
                 · ${numberFormat.format(pet.price)} tokens
                 ${!buying ? ` · Stock ${pet.stock}` : ""}
@@ -1068,6 +1152,7 @@
 
     $("pet-id").value = "";
     $("pet-stock").value = "1";
+    $("any-weight").checked = false;
     $("any-mutation").checked = true;
 
     selectedPhotoId = "";
@@ -1075,7 +1160,6 @@
     const buying = currentView === "buy";
 
     $("form-title").textContent = buying ? "Add wanted pet" : "Add pet";
-
     $("save-pet").textContent = buying ? "Save wanted pet" : "Save pet";
 
     syncFormControls();
@@ -1104,23 +1188,24 @@
       ? "Tokens I will pay"
       : "Price (tokens)";
 
+    $("any-weight-wrap").hidden = !buying;
     $("stock-field").hidden = buying;
     $("sell-mutation-field").hidden = buying;
     $("buy-mutation-field").hidden = !buying;
 
-    const label = document.querySelector(".workspace-label");
+    const titleText = buying ? "Buying Pet Catalog" : "Selling Pet Catalog";
 
+    const label = document.querySelector(".workspace-label");
     if (label) {
       label.innerHTML = `
         <span class="workspace-dot"></span>
-        ${buying ? "Buying Pet Catalog" : "Selling Pet Catalog"}
+        ${titleText}
       `;
     }
 
-    const note = document.querySelector(".toolbar-note");
-
-    if (note) {
-      note.textContent = "16:9 canvas · 18 pets per slide · auto 8s";
+    const captureTitle = $("capture-header-title");
+    if (captureTitle) {
+      captureTitle.textContent = titleText;
     }
 
     catalog.setAttribute(
@@ -1152,6 +1237,7 @@
     if (button) switchView(button.dataset.view);
   });
 
+  $("any-weight").addEventListener("change", syncFormControls);
   $("any-mutation").addEventListener("change", syncFormControls);
 
   form.addEventListener("submit", (event) => {
@@ -1164,22 +1250,25 @@
 
     const id = $("pet-id").value;
     const name = $("pet-name").value.trim();
-    const weight = Number($("pet-weight").value);
+    const anyWeight = buying && $("any-weight").checked;
+    const weight = anyWeight ? null : Number($("pet-weight").value);
     const price = Number($("pet-price").value);
     const stock = Number($("pet-stock").value);
-    const mutation = $("pet-mutation").value;
-    const anyMutation = $("any-mutation").checked;
 
-    const mutations = [
+    const sellMutations = [
+      ...panel.querySelectorAll('[name="sell-mutation"]:checked'),
+    ].map((input) => input.value);
+
+    const anyMutation = $("any-mutation").checked;
+    const wantedMutations = [
       ...panel.querySelectorAll('[name="wanted-mutation"]:checked'),
     ].map((input) => input.value);
 
     if (
       !name ||
       name.length > 60 ||
-      !Number.isFinite(weight) ||
-      weight <= 0 ||
-      weight > 999999 ||
+      (!anyWeight &&
+        (!Number.isFinite(weight) || weight <= 0 || weight > 999999)) ||
       !Number.isInteger(price) ||
       price < 0 ||
       price > 999999999
@@ -1188,18 +1277,12 @@
       return;
     }
 
-    if (
-      !buying &&
-      (!Number.isInteger(stock) ||
-        stock < 0 ||
-        stock > 999999 ||
-        !MUTATIONS.includes(mutation))
-    ) {
-      notify("Stok atau mutasi tidak valid.", true);
+    if (!buying && (!Number.isInteger(stock) || stock < 0 || stock > 999999)) {
+      notify("Jumlah stok tidak valid.", true);
       return;
     }
 
-    if (buying && !anyMutation && !mutations.length) {
+    if (buying && !anyMutation && !wantedMutations.length) {
       notify("Pilih minimal satu mutasi atau Any mutation.", true);
       return;
     }
@@ -1218,12 +1301,13 @@
 
       ...(buying
         ? {
+            anyWeight,
             anyMutation,
-            mutations: anyMutation ? [] : mutations,
+            mutations: anyMutation ? [] : wantedMutations,
           }
         : {
             stock,
-            mutation,
+            mutations: sellMutations,
           }),
     };
 
@@ -1302,13 +1386,21 @@
 
       $("pet-id").value = pet.id;
       $("pet-name").value = pet.name;
-      $("pet-weight").value = pet.weight;
       $("pet-price").value = pet.price;
 
       if (currentView === "sell") {
+        $("pet-weight").value = pet.weight;
         $("pet-stock").value = pet.stock;
-        $("pet-mutation").value = pet.mutation;
+
+        const activeMutations = Array.isArray(pet.mutations)
+          ? pet.mutations
+          : [];
+        panel.querySelectorAll('[name="sell-mutation"]').forEach((input) => {
+          input.checked = activeMutations.includes(input.value);
+        });
       } else {
+        $("any-weight").checked = Boolean(pet.anyWeight);
+        $("pet-weight").value = pet.anyWeight ? "" : pet.weight;
         $("any-mutation").checked = pet.anyMutation;
 
         panel.querySelectorAll('[name="wanted-mutation"]').forEach((input) => {
@@ -1497,6 +1589,81 @@
   });
 
   // -------------------------
+  // EXPORT / IMPORT BACKUP
+  // -------------------------
+
+  $("export-backup").addEventListener("click", () => {
+    if (busy || !ready) return;
+
+    const payload = {
+      ...state,
+      exportedAt: new Date().toISOString(),
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const dateTag = new Date().toISOString().slice(0, 10);
+
+    link.href = url;
+    link.download = `pet-catalog-backup-${dateTag}.json`;
+    link.click();
+
+    URL.revokeObjectURL(url);
+    notify("File backup berhasil diunduh.");
+  });
+
+  $("import-backup").addEventListener("click", () => {
+    if (busy || !ready) return;
+    $("import-file").click();
+  });
+
+  $("import-file").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    if (!file || busy || !ready) return;
+
+    runAction(async () => {
+      try {
+        const rawText = await file.text();
+        const parsed = JSON.parse(rawText);
+
+        if (
+          !parsed ||
+          typeof parsed !== "object" ||
+          (!Array.isArray(parsed.pets) && !Array.isArray(parsed.requests))
+        ) {
+          notify("Format file backup JSON tidak valid.", true);
+          return;
+        }
+
+        if (
+          !window.confirm(
+            "Timpa seluruh data stok, daftar beli, dan foto saat ini dengan file backup?",
+          )
+        ) {
+          return;
+        }
+
+        const restored = migrateState(parsed);
+        page = 0;
+
+        await commit(restored);
+        resetForm();
+
+        notify("Backup berhasil dipulihkan.");
+      } catch (error) {
+        console.error(error);
+        notify("Gagal membaca file backup JSON.", true);
+      } finally {
+        $("import-file").value = "";
+      }
+    });
+  });
+
+  // -------------------------
   // SLIDES + AUTO PLAY
   // -------------------------
 
@@ -1562,7 +1729,27 @@
     restartAutoSlide();
   });
 
+  function showCaptureToast() {
+    const toast = $("capture-toast");
+    if (!toast) return;
+
+    window.clearTimeout(toastTimer);
+    toast.hidden = false;
+    toast.classList.remove("is-fading");
+
+    toastTimer = window.setTimeout(() => {
+      toast.classList.add("is-fading");
+      window.setTimeout(() => {
+        toast.hidden = true;
+      }, 450);
+    }, 2400);
+  }
+
   function leaveCapture() {
+    const toast = $("capture-toast");
+    window.clearTimeout(toastTimer);
+    if (toast) toast.hidden = true;
+
     document.body.classList.remove("capture-mode");
     $("capture-button").focus();
     restartAutoSlide();
@@ -1574,6 +1761,7 @@
     $("toggle-admin").setAttribute("aria-expanded", "false");
 
     document.body.classList.add("capture-mode");
+    showCaptureToast();
 
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
