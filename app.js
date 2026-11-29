@@ -29,27 +29,37 @@
 
   const makeId = () => crypto.randomUUID();
 
+  const createDefaultRateConfig = () => ({
+    idrPerThousand: 50000,
+    autoRound: true,
+    tokenRoundStep: 1,
+    idrRoundStep: 500,
+  });
+
   const createDefaultServices = () => [
     {
       id: makeId(),
       name: "Joko Mutasi Ember",
       note: "Garansi mutasi sesuai request",
       tokenPrice: 150,
-      idrPrice: 10000,
+      idrPrice: 7500,
+      priceBase: "token",
     },
     {
       id: makeId(),
       name: "Joko Age 1 - 500",
       note: "Leveling cepat & aman",
       tokenPrice: 200,
-      idrPrice: 15000,
+      idrPrice: 10000,
+      priceBase: "token",
     },
     {
       id: makeId(),
       name: "Joko KG hingga 3.5 kg",
       note: "Naik berat maksimal 3.5 kg",
       tokenPrice: 250,
-      idrPrice: 20000,
+      idrPrice: 12500,
+      priceBase: "token",
     },
   ];
 
@@ -65,7 +75,8 @@
 
   let db;
   let state = {
-    version: 4,
+    version: 5,
+    rateConfig: createDefaultRateConfig(),
     pets: [],
     requests: [],
     photos: [],
@@ -78,6 +89,8 @@
   let stockSearchQuery = "";
   let page = 0;
   let selectedPhotoId = "";
+  let petPriceBase = "token";
+  let jokoPriceBase = "token";
   let busy = false;
   let ready = false;
   let slideTimer = null;
@@ -106,6 +119,72 @@
   const idrFormat = new Intl.NumberFormat("id-ID", {
     maximumFractionDigits: 0,
   });
+
+  // -------------------------
+  // CONVERSION & ROUNDING HELPERS
+  // -------------------------
+
+  function applyRounding(rawValue, step, enabled) {
+    if (!Number.isFinite(rawValue) || rawValue <= 0) return 0;
+    if (!enabled || !Number.isFinite(step) || step <= 1) {
+      return Math.round(rawValue);
+    }
+    const rounded = Math.round(rawValue / step) * step;
+    return rounded === 0 ? step : rounded;
+  }
+
+  function convertTokenToIdr(tokens, config = state.rateConfig) {
+    const rate = Number(config?.idrPerThousand) || 0;
+    if (!Number.isFinite(tokens) || tokens <= 0 || rate <= 0) return 0;
+    const rawIdr = (tokens / 1000) * rate;
+    return applyRounding(
+      rawIdr,
+      Number(config?.idrRoundStep) || 1,
+      Boolean(config?.autoRound),
+    );
+  }
+
+  function convertIdrToToken(idr, config = state.rateConfig) {
+    const rate = Number(config?.idrPerThousand) || 0;
+    if (!Number.isFinite(idr) || idr <= 0 || rate <= 0) return 0;
+    const rawTokens = (idr / rate) * 1000;
+    return applyRounding(
+      rawTokens,
+      Number(config?.tokenRoundStep) || 1,
+      Boolean(config?.autoRound),
+    );
+  }
+
+  function recalculateItemPrices(item, config) {
+    const hasToken =
+      item.tokenPrice !== null &&
+      item.tokenPrice !== undefined &&
+      Number.isFinite(Number(item.tokenPrice));
+    const hasIdr =
+      item.idrPrice !== null &&
+      item.idrPrice !== undefined &&
+      Number.isFinite(Number(item.idrPrice));
+
+    const base = item.priceBase || (hasToken ? "token" : "idr");
+
+    if (base === "idr" && hasIdr) {
+      return {
+        ...item,
+        priceBase: "idr",
+        tokenPrice: convertIdrToToken(Number(item.idrPrice), config),
+      };
+    }
+
+    if (hasToken) {
+      return {
+        ...item,
+        priceBase: "token",
+        idrPrice: convertTokenToIdr(Number(item.tokenPrice), config),
+      };
+    }
+
+    return item;
+  }
 
   function formatTokenAmount(amount) {
     const num = Number(amount);
@@ -216,6 +295,16 @@
       font-weight: 800;
     }
 
+    .admin-btn.accent-gold {
+      background: #2b2412;
+      border-color: #8f6e24;
+      color: #ffd97d;
+    }
+
+    .admin-btn.accent-gold:hover {
+      background: #3b3117;
+    }
+
     .admin-btn.danger {
       background: #29171e;
       border-color: #69323f;
@@ -254,7 +343,7 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 14px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       padding-bottom: 16px;
       border-bottom: 1px solid #253247;
     }
@@ -269,6 +358,73 @@
       color: #8191a8;
       font-size: 13px;
       line-height: 1.6;
+    }
+
+    /* Rate & Rounding Converter Bar */
+    .rate-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      border: 1px solid #2e4363;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #111c2e 0%, #0b1320 100%);
+    }
+
+    .rate-bar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 14px;
+    }
+
+    .rate-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: #b7c8e0;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .rate-field input,
+    .rate-field select {
+      padding: 9px 11px;
+      border: 1px solid #354a6b;
+      border-radius: 8px;
+      background: #070c14;
+      color: #ffffff;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .rate-field input {
+      width: 155px;
+    }
+
+    .rate-field input:focus,
+    .rate-field select:focus {
+      outline: 2px solid #59a7ff;
+      outline-offset: 2px;
+    }
+
+    .rate-unit-hint {
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: #132238;
+      border: 1px solid #273b59;
+      color: #ffd166;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .rate-round-toggle {
+      padding-bottom: 8px;
     }
 
     .admin-tabs {
@@ -373,6 +529,7 @@
       gap: 8px;
       color: #ccd9ec;
       font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
     }
 
@@ -612,7 +769,7 @@
       <div>
         <h1 class="admin-heading" id="manager-title">Catalog, Joko &amp; Board Manager</h1>
         <p class="admin-note">
-          Data tersimpan di browser ini. Saat <strong>Screenshot mode</strong> aktif, katalog berjalan otomatis 1 baris bersama Price List Joko &amp; Free Board.
+          Data tersimpan di browser ini. Isi salah satu harga (Token atau Rupiah), kolom pasangannya terisi otomatis sesuai kurs di bawah.
         </p>
       </div>
 
@@ -626,6 +783,52 @@
         <input type="file" id="import-file" accept="application/json,.json" hidden>
       </div>
     </div>
+
+    <!-- KURS TOKEN <-> RUPIAH & PEMBULATAN -->
+    <form class="rate-bar" id="rate-form">
+      <div class="rate-bar-group">
+        <label class="rate-field">
+          Kurs: 1.000 Token = Berapa Rupiah (Rp)?
+          <input id="rate-idr-per-1k" type="number" min="1" max="999999999" step="1" required value="50000">
+        </label>
+
+        <div class="rate-unit-hint" id="rate-unit-hint">
+          1 Token = Rp 50
+        </div>
+
+        <div class="rate-round-toggle">
+          <label class="admin-check">
+            <input type="checkbox" id="rate-auto-round" checked>
+            Bulatkan otomatis
+          </label>
+        </div>
+
+        <label class="rate-field">
+          Pembulatan Token
+          <select id="rate-token-step">
+            <option value="1">Bilangan bulat (1)</option>
+            <option value="5">Kelipatan 5</option>
+            <option value="10">Kelipatan 10</option>
+            <option value="50">Kelipatan 50</option>
+            <option value="100">Kelipatan 100</option>
+          </select>
+        </label>
+
+        <label class="rate-field">
+          Pembulatan Rupiah
+          <select id="rate-idr-step">
+            <option value="1">Bilangan bulat (Rp 1)</option>
+            <option value="100">Kelipatan Rp 100</option>
+            <option value="500" selected>Kelipatan Rp 500</option>
+            <option value="1000">Kelipatan Rp 1.000</option>
+          </select>
+        </label>
+      </div>
+
+      <button type="submit" class="admin-btn accent-gold" id="save-rate-btn">
+        Simpan Kurs &amp; Update Massal
+      </button>
+    </form>
 
     <div class="admin-tabs" role="tablist" aria-label="Manager sections">
       <button type="button" class="tab-button" role="tab" data-tab="pets" aria-selected="true">
@@ -653,7 +856,6 @@
                 maxlength="60" required placeholder="Raccoon">
             </label>
 
-            <!-- Rentang Berat untuk Jual / Single atau Any kg untuk Beli -->
             <div class="admin-field">
               <label for="pet-weight" id="weight-label">Min Weight (kg)</label>
               <input id="pet-weight" type="number"
@@ -679,15 +881,15 @@
             </label>
 
             <label class="admin-field">
-              <span id="price-label">Price (Tokens) · opsional jika isi Rp</span>
+              <span id="price-label">Price (Tokens) · auto-konversi</span>
               <input id="pet-price" type="number"
                 min="0" max="999999999" step="1" placeholder="500">
             </label>
 
             <label class="admin-field">
-              <span id="idr-label">Price (Rupiah / Rp) · opsional jika isi Token</span>
+              <span id="idr-label">Price (Rupiah / Rp) · auto-konversi</span>
               <input id="pet-idr" type="number"
-                min="0" max="999999999" step="1" placeholder="15000">
+                min="0" max="999999999" step="1" placeholder="25000">
             </label>
           </div>
 
@@ -816,15 +1018,15 @@
             </label>
 
             <label class="admin-field">
-              Harga Token (opsional jika isi Rp)
+              Harga Token (auto-konversi)
               <input id="joko-token" type="number" min="0" max="999999999" step="1"
                 placeholder="150">
             </label>
 
             <label class="admin-field">
-              Harga Rupiah / Rp (opsional jika isi Token)
+              Harga Rupiah / Rp (auto-konversi)
               <input id="joko-idr" type="number" min="0" max="999999999" step="1"
-                placeholder="10000">
+                placeholder="7500">
             </label>
           </div>
 
@@ -882,6 +1084,7 @@
   workspace.insertBefore(tools, catalog);
   workspace.append(panel);
 
+  const rateForm = $("rate-form");
   const form = $("pet-form");
   const jokoForm = $("joko-form");
   const boardForm = $("board-form");
@@ -940,24 +1143,48 @@
     const pets = Array.isArray(source.pets) ? source.pets : [];
     const requests = Array.isArray(source.requests) ? source.requests : [];
 
+    const rateConfig =
+      source.rateConfig && typeof source.rateConfig === "object"
+        ? {
+            idrPerThousand:
+              Number(source.rateConfig.idrPerThousand) > 0
+                ? Number(source.rateConfig.idrPerThousand)
+                : 50000,
+            autoRound: source.rateConfig.autoRound !== false,
+            tokenRoundStep: Number(source.rateConfig.tokenRoundStep) || 1,
+            idrRoundStep: Number(source.rateConfig.idrRoundStep) || 500,
+          }
+        : createDefaultRateConfig();
+
     const services = Array.isArray(source.services)
-      ? source.services.map((srv) => ({
-          id: srv.id || makeId(),
-          name: String(srv.name || "").trim(),
-          note: String(srv.note || "").trim(),
-          tokenPrice:
+      ? source.services.map((srv) => {
+          const tokenPrice =
             srv.tokenPrice !== null &&
             srv.tokenPrice !== undefined &&
             srv.tokenPrice !== ""
               ? Number(srv.tokenPrice)
-              : null,
-          idrPrice:
+              : null;
+          const idrPrice =
             srv.idrPrice !== null &&
             srv.idrPrice !== undefined &&
             srv.idrPrice !== ""
               ? Number(srv.idrPrice)
-              : null,
-        }))
+              : null;
+          const priceBase =
+            srv.priceBase === "idr" ||
+            (tokenPrice === null && idrPrice !== null)
+              ? "idr"
+              : "token";
+
+          return {
+            id: srv.id || makeId(),
+            name: String(srv.name || "").trim(),
+            note: String(srv.note || "").trim(),
+            tokenPrice,
+            idrPrice,
+            priceBase,
+          };
+        })
       : createDefaultServices();
 
     const board =
@@ -969,7 +1196,8 @@
         : createDefaultBoard();
 
     return {
-      version: 4,
+      version: 5,
+      rateConfig,
 
       pets: pets.map((pet) => {
         const {
@@ -984,6 +1212,7 @@
           price,
           tokenPrice,
           idrPrice,
+          priceBase,
           ...remaining
         } = pet;
 
@@ -1010,6 +1239,11 @@
               : null;
 
         const resolvedIdr = idrPrice !== undefined ? idrPrice : null;
+        const resolvedBase =
+          priceBase === "idr" ||
+          (resolvedToken === null && resolvedIdr !== null)
+            ? "idr"
+            : "token";
 
         return {
           ...remaining,
@@ -1017,6 +1251,7 @@
           maxWeight: normalizedMaxWeight,
           tokenPrice: resolvedToken,
           idrPrice: resolvedIdr,
+          priceBase: resolvedBase,
           mutations: normalizedMutations,
           stock: Number.isInteger(stock)
             ? Math.max(0, Math.min(999999, stock))
@@ -1033,13 +1268,20 @@
             : req.price !== undefined
               ? Number(req.price)
               : null;
+        const resolvedIdr = req.idrPrice !== undefined ? req.idrPrice : null;
+        const resolvedBase =
+          req.priceBase === "idr" ||
+          (resolvedToken === null && resolvedIdr !== null)
+            ? "idr"
+            : "token";
 
         return {
           ...req,
           anyWeight: Boolean(req.anyWeight),
           weight: req.anyWeight ? null : Number(req.weight) || 1,
           tokenPrice: resolvedToken,
-          idrPrice: req.idrPrice !== undefined ? req.idrPrice : null,
+          idrPrice: resolvedIdr,
+          priceBase: resolvedBase,
           anyMutation: Boolean(req.anyMutation),
           mutations: Array.isArray(req.mutations)
             ? req.mutations.filter((item) => MUTATIONS.includes(item))
@@ -1058,6 +1300,40 @@
     state = next;
     renderAll();
     restartAutoSlide();
+  }
+
+  function getDraftRateConfig() {
+    const rawRate = Number($("rate-idr-per-1k").value);
+    return {
+      idrPerThousand:
+        Number.isFinite(rawRate) && rawRate > 0
+          ? rawRate
+          : state.rateConfig.idrPerThousand,
+      autoRound: $("rate-auto-round").checked,
+      tokenRoundStep: Number($("rate-token-step").value) || 1,
+      idrRoundStep: Number($("rate-idr-step").value) || 1,
+    };
+  }
+
+  function updateRatePreview() {
+    const cfg = getDraftRateConfig();
+    const perSingleToken = cfg.idrPerThousand / 1000;
+    const formattedSingle = new Intl.NumberFormat("id-ID", {
+      maximumFractionDigits: 2,
+    }).format(perSingleToken);
+
+    $("rate-unit-hint").textContent = `1 Token = Rp ${formattedSingle}`;
+    $("rate-token-step").disabled = busy || !ready || !cfg.autoRound;
+    $("rate-idr-step").disabled = busy || !ready || !cfg.autoRound;
+  }
+
+  function syncRateFormInputs() {
+    const cfg = state.rateConfig || createDefaultRateConfig();
+    $("rate-idr-per-1k").value = cfg.idrPerThousand;
+    $("rate-auto-round").checked = Boolean(cfg.autoRound);
+    $("rate-token-step").value = String(cfg.tokenRoundStep || 1);
+    $("rate-idr-step").value = String(cfg.idrRoundStep || 500);
+    updateRatePreview();
   }
 
   function syncFormControls() {
@@ -1082,6 +1358,8 @@
     panel.querySelectorAll('[name="wanted-mutation"]').forEach((input) => {
       input.disabled = busy || !ready || !buying || $("any-mutation").checked;
     });
+
+    updateRatePreview();
   }
 
   function setBusy(value) {
@@ -1117,6 +1395,115 @@
       setBusy(false);
     }
   }
+
+  // -------------------------
+  // LIVE AUTO-FILL PRICE EVENTS
+  // -------------------------
+
+  function handleDualPriceInput(sourceField, targetField, direction) {
+    const raw = sourceField.value.trim();
+    if (raw === "") {
+      targetField.value = "";
+      return;
+    }
+
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num < 0) return;
+
+    const cfg = getDraftRateConfig();
+    if (direction === "token-to-idr") {
+      targetField.value = String(convertTokenToIdr(num, cfg));
+    } else {
+      targetField.value = String(convertIdrToToken(num, cfg));
+    }
+  }
+
+  $("pet-price").addEventListener("input", () => {
+    petPriceBase = "token";
+    handleDualPriceInput($("pet-price"), $("pet-idr"), "token-to-idr");
+  });
+
+  $("pet-idr").addEventListener("input", () => {
+    petPriceBase = "idr";
+    handleDualPriceInput($("pet-idr"), $("pet-price"), "idr-to-token");
+  });
+
+  $("joko-token").addEventListener("input", () => {
+    jokoPriceBase = "token";
+    handleDualPriceInput($("joko-token"), $("joko-idr"), "token-to-idr");
+  });
+
+  $("joko-idr").addEventListener("input", () => {
+    jokoPriceBase = "idr";
+    handleDualPriceInput($("joko-idr"), $("joko-token"), "idr-to-token");
+  });
+
+  // -------------------------
+  // RATE & BULK UPDATE SUBMIT
+  // -------------------------
+
+  $("rate-idr-per-1k").addEventListener("input", updateRatePreview);
+  $("rate-auto-round").addEventListener("change", updateRatePreview);
+  $("rate-token-step").addEventListener("change", updateRatePreview);
+  $("rate-idr-step").addEventListener("change", updateRatePreview);
+
+  rateForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (busy || !ready || !rateForm.reportValidity()) return;
+
+    const idrPerThousand = Number($("rate-idr-per-1k").value);
+    if (!Number.isFinite(idrPerThousand) || idrPerThousand <= 0) {
+      notify("Masukkan nominal Rupiah per 1.000 Token dengan benar.", true);
+      return;
+    }
+
+    const nextConfig = {
+      idrPerThousand: Math.round(idrPerThousand),
+      autoRound: $("rate-auto-round").checked,
+      tokenRoundStep: Number($("rate-token-step").value) || 1,
+      idrRoundStep: Number($("rate-idr-step").value) || 1,
+    };
+
+    runAction(async () => {
+      const next = structuredClone(state);
+      next.rateConfig = nextConfig;
+
+      next.pets = next.pets.map((pet) =>
+        recalculateItemPrices(pet, nextConfig),
+      );
+      next.requests = next.requests.map((req) =>
+        recalculateItemPrices(req, nextConfig),
+      );
+      next.services = next.services.map((srv) =>
+        recalculateItemPrices(srv, nextConfig),
+      );
+
+      await commit(next);
+
+      // Refresh juga angka yang sedang diketik di form jika belum disimpan
+      if ($("pet-price").value !== "" || $("pet-idr").value !== "") {
+        if (petPriceBase === "idr" && $("pet-idr").value !== "") {
+          handleDualPriceInput($("pet-idr"), $("pet-price"), "idr-to-token");
+        } else if ($("pet-price").value !== "") {
+          handleDualPriceInput($("pet-price"), $("pet-idr"), "token-to-idr");
+        }
+      }
+
+      if ($("joko-token").value !== "" || $("joko-idr").value !== "") {
+        if (jokoPriceBase === "idr" && $("joko-idr").value !== "") {
+          handleDualPriceInput($("joko-idr"), $("joko-token"), "idr-to-token");
+        } else if ($("joko-token").value !== "") {
+          handleDualPriceInput($("joko-token"), $("joko-idr"), "token-to-idr");
+        }
+      }
+
+      const totalUpdated =
+        next.pets.length + next.requests.length + next.services.length;
+      notify(
+        `Kurs disimpan (1.000 Token = ${formatIdrAmount(nextConfig.idrPerThousand)}) & ${totalUpdated} item diperbarui massal.`,
+      );
+    });
+  });
 
   // -------------------------
   // CARD & BOARD RENDERING
@@ -1372,7 +1759,6 @@
         : renderBuyCard(item, position);
     });
 
-    // Pastikan minimal 8 kartu per grup agar memenuhi layar 16:9 tanpa ruang kosong
     const repeatedCards = [];
     while (repeatedCards.length < 8) {
       repeatedCards.push(...baseCards);
@@ -1716,6 +2102,7 @@
   }
 
   function renderAll() {
+    syncRateFormInputs();
     renderCatalog();
     renderGallery();
     renderStock();
@@ -1759,6 +2146,7 @@
     $("any-mutation").checked = true;
 
     selectedPhotoId = "";
+    petPriceBase = "token";
 
     const buying = currentView === "buy";
 
@@ -1786,12 +2174,12 @@
     $("weight-label").textContent = buying ? "Weight (kg)" : "Min Weight (kg)";
 
     $("price-label").textContent = buying
-      ? "Offer Tokens · opsional jika isi Rp"
-      : "Price (Tokens) · opsional jika isi Rp";
+      ? "Offer Tokens · auto-konversi"
+      : "Price (Tokens) · auto-konversi";
 
     $("idr-label").textContent = buying
-      ? "Offer Rupiah (Rp) · opsional jika isi Token"
-      : "Price (Rupiah / Rp) · opsional jika isi Token";
+      ? "Offer Rupiah (Rp) · auto-konversi"
+      : "Price (Rupiah / Rp) · auto-konversi";
 
     $("any-weight-wrap").hidden = !buying;
     $("max-weight-field").hidden = buying;
@@ -1870,8 +2258,16 @@
 
     const rawToken = $("pet-price").value.trim();
     const rawIdr = $("pet-idr").value.trim();
-    const tokenPrice = rawToken !== "" ? Number(rawToken) : null;
-    const idrPrice = rawIdr !== "" ? Number(rawIdr) : null;
+    const cfg = state.rateConfig;
+
+    let tokenPrice = rawToken !== "" ? Number(rawToken) : null;
+    let idrPrice = rawIdr !== "" ? Number(rawIdr) : null;
+
+    if (tokenPrice !== null && idrPrice === null) {
+      idrPrice = convertTokenToIdr(tokenPrice, cfg);
+    } else if (idrPrice !== null && tokenPrice === null) {
+      tokenPrice = convertIdrToToken(idrPrice, cfg);
+    }
 
     const stock = Number($("pet-stock").value);
 
@@ -1941,6 +2337,7 @@
       name,
       tokenPrice,
       idrPrice,
+      priceBase: petPriceBase,
       photoId: selectedPhotoId,
 
       ...(buying
@@ -2061,6 +2458,7 @@
           : "";
       $("pet-idr").value =
         pet.idrPrice !== null && pet.idrPrice !== undefined ? pet.idrPrice : "";
+      petPriceBase = pet.priceBase || "token";
 
       if (currentView === "sell") {
         $("pet-weight").value = pet.minWeight ?? pet.weight ?? "";
@@ -2129,6 +2527,7 @@
   function resetJokoForm() {
     jokoForm.reset();
     $("joko-id").value = "";
+    jokoPriceBase = "token";
     $("joko-form-title").textContent = "Tambah Jasa Joko";
     $("save-joko").textContent = "Simpan Jasa Joko";
   }
@@ -2142,9 +2541,16 @@
     const note = $("joko-note").value.trim();
     const rawToken = $("joko-token").value.trim();
     const rawIdr = $("joko-idr").value.trim();
+    const cfg = state.rateConfig;
 
-    const tokenPrice = rawToken !== "" ? Number(rawToken) : null;
-    const idrPrice = rawIdr !== "" ? Number(rawIdr) : null;
+    let tokenPrice = rawToken !== "" ? Number(rawToken) : null;
+    let idrPrice = rawIdr !== "" ? Number(rawIdr) : null;
+
+    if (tokenPrice !== null && idrPrice === null) {
+      idrPrice = convertTokenToIdr(tokenPrice, cfg);
+    } else if (idrPrice !== null && tokenPrice === null) {
+      tokenPrice = convertIdrToToken(idrPrice, cfg);
+    }
 
     if (!name || name.length > 60) {
       notify("Nama jasa Joko wajib diisi.", true);
@@ -2177,6 +2583,7 @@
       note,
       tokenPrice,
       idrPrice,
+      priceBase: jokoPriceBase,
     };
 
     runAction(async () => {
@@ -2247,6 +2654,7 @@
           : "";
       $("joko-idr").value =
         srv.idrPrice !== null && srv.idrPrice !== undefined ? srv.idrPrice : "";
+      jokoPriceBase = srv.priceBase || "token";
 
       $("joko-form-title").textContent = "Edit Jasa Joko";
       $("save-joko").textContent = "Update Jasa Joko";
@@ -2492,7 +2900,7 @@
 
         if (
           !window.confirm(
-            "Timpa seluruh data stok, daftar beli, jasa Joko, board, dan foto saat ini dengan file backup?",
+            "Timpa seluruh data stok, daftar beli, kurs, jasa Joko, board, dan foto saat ini dengan file backup?",
           )
         ) {
           return;
@@ -2743,7 +3151,7 @@
       restartAutoSlide();
 
       notify(
-        "Siap. Perubahan tersimpan di browser ini. Klik Screenshot mode untuk tampilan Live 1 baris berjalan + Joko + Free Board.",
+        "Siap. Perubahan tersimpan di browser ini. Atur kurs Token <-> Rupiah di panel atas untuk auto-konversi & update massal.",
       );
     } catch (error) {
       console.error(error);
