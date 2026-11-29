@@ -4,6 +4,7 @@
   const PAGE_SIZE = 18;
   const SLIDE_INTERVAL = 8000;
   const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+  const MAX_VISIBLE_BADGES = 3;
 
   const MUTATIONS = [
     "Ember",
@@ -26,15 +27,55 @@
     return;
   }
 
+  const makeId = () => crypto.randomUUID();
+
+  const createDefaultServices = () => [
+    {
+      id: makeId(),
+      name: "Joko Mutasi Ember",
+      note: "Garansi mutasi sesuai request",
+      tokenPrice: 150,
+      idrPrice: 10000,
+    },
+    {
+      id: makeId(),
+      name: "Joko Age 1 - 500",
+      note: "Leveling cepat & aman",
+      tokenPrice: 200,
+      idrPrice: 15000,
+    },
+    {
+      id: makeId(),
+      name: "Joko KG hingga 3.5 kg",
+      note: "Naik berat maksimal 3.5 kg",
+      tokenPrice: 250,
+      idrPrice: 20000,
+    },
+  ];
+
+  const createDefaultBoard = () => ({
+    title: "INFO & CARA ORDER",
+    content: [
+      "- Add Roblox: @sonjoritan12",
+      "- Join server / trade langsung saat live",
+      "- Jasa Joko amanah & proses cepat",
+      "- Tanya stok atau nego langsung di komentar!",
+    ].join("\n"),
+  });
+
   let db;
   let state = {
-    version: 3,
+    version: 4,
     pets: [],
     requests: [],
     photos: [],
+    services: createDefaultServices(),
+    board: createDefaultBoard(),
   };
 
   let currentView = "sell";
+  let activeAdminTab = "pets";
+  let stockSearchQuery = "";
   let page = 0;
   let selectedPhotoId = "";
   let busy = false;
@@ -58,11 +99,46 @@
         })[character],
     );
 
-  const makeId = () => crypto.randomUUID();
-
   const numberFormat = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 2,
   });
+
+  const idrFormat = new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 0,
+  });
+
+  function formatTokenAmount(amount) {
+    const num = Number(amount);
+    if (!Number.isFinite(num)) return "0";
+    if (num >= 1_000_000) {
+      return `${Number((num / 1_000_000).toFixed(2))}M`;
+    }
+    return numberFormat.format(num);
+  }
+
+  function formatIdrAmount(amount) {
+    const num = Number(amount);
+    if (!Number.isFinite(num)) return "Rp 0";
+    if (num >= 10_000_000) {
+      return `Rp ${Number((num / 1_000_000).toFixed(2))} Jt`;
+    }
+    return `Rp ${idrFormat.format(num)}`;
+  }
+
+  function formatSellWeight(pet) {
+    const min = Number(pet.minWeight ?? pet.weight ?? 0);
+    const max =
+      pet.maxWeight !== null &&
+      pet.maxWeight !== undefined &&
+      pet.maxWeight !== ""
+        ? Number(pet.maxWeight)
+        : null;
+
+    if (max !== null && Number.isFinite(max) && max > min) {
+      return `${numberFormat.format(min)} - ${numberFormat.format(max)}`;
+    }
+    return numberFormat.format(min);
+  }
 
   const getItems = () => (currentView === "sell" ? state.pets : state.requests);
 
@@ -94,7 +170,8 @@
 
     .view-nav,
     .tool-actions,
-    .admin-actions {
+    .admin-actions,
+    .admin-tabs {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -103,7 +180,9 @@
 
     .admin-btn,
     .view-button,
-    .quantity-button {
+    .quantity-button,
+    .tab-button,
+    .order-button {
       border: 1px solid #30435f;
       border-radius: 8px;
       padding: 10px 14px;
@@ -111,7 +190,7 @@
       color: #e5efff;
       font: inherit;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
       text-decoration: none;
       display: inline-flex;
@@ -122,16 +201,19 @@
 
     .admin-btn:hover,
     .view-button:hover,
-    .quantity-button:hover {
+    .quantity-button:hover,
+    .tab-button:hover,
+    .order-button:hover {
       background: #1b304d;
     }
 
     .view-button[aria-pressed="true"],
+    .tab-button[aria-selected="true"],
     .admin-btn.primary {
       background: #3d91ed;
       color: #06111f;
       border-color: #3d91ed;
-      font-weight: 700;
+      font-weight: 800;
     }
 
     .admin-btn.danger {
@@ -173,6 +255,8 @@
       justify-content: space-between;
       gap: 14px;
       margin-bottom: 18px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #253247;
     }
 
     .admin-heading {
@@ -185,6 +269,10 @@
       color: #8191a8;
       font-size: 13px;
       line-height: 1.6;
+    }
+
+    .admin-tabs {
+      margin-bottom: 20px;
     }
 
     .admin-layout {
@@ -205,7 +293,7 @@
       gap: 7px;
       color: #adbed5;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .admin-field.full {
@@ -213,7 +301,8 @@
     }
 
     .admin-field input,
-    .admin-field select {
+    .admin-field select,
+    .admin-field textarea {
       width: 100%;
       min-width: 0;
       padding: 11px;
@@ -225,8 +314,15 @@
       font-size: 14px;
     }
 
+    .admin-field textarea {
+      min-height: 160px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
     .admin-field input:focus,
-    .admin-field select:focus {
+    .admin-field select:focus,
+    .admin-field textarea:focus {
       outline: 2px solid #59a7ff;
       outline-offset: 2px;
     }
@@ -255,7 +351,7 @@
       padding: 0 6px;
       color: #adbed5;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .mutation-hint {
@@ -342,10 +438,35 @@
       border-top: 1px solid #253247;
     }
 
+    .stock-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .stock-search {
+      width: min(100%, 280px);
+      padding: 9px 12px;
+      border: 1px solid #30405a;
+      border-radius: 8px;
+      background: #080e18;
+      color: #f2f6fc;
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .stock-search:focus {
+      outline: 2px solid #59a7ff;
+      outline-offset: 2px;
+    }
+
     .stock-list {
       display: grid;
       gap: 9px;
-      max-height: 420px;
+      max-height: 440px;
       overflow: auto;
     }
 
@@ -368,12 +489,12 @@
 
     .stock-row-name {
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 800;
       overflow-wrap: anywhere;
     }
 
     .stock-row-meta {
-      color: #8191a8;
+      color: #94a6c2;
       font-size: 12px;
       line-height: 1.5;
     }
@@ -388,20 +509,22 @@
     .quantity-control {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
-    .quantity-button {
+    .quantity-button,
+    .order-button {
       width: 32px;
       height: 32px;
       padding: 0;
-      font-size: 18px;
+      font-size: 15px;
     }
 
     .quantity-value {
       min-width: 24px;
       text-align: center;
       font-size: 13px;
+      font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
 
@@ -410,6 +533,7 @@
       margin: 14px 0 0;
       color: #9fcaff;
       font-size: 13px;
+      font-weight: 600;
       line-height: 1.5;
     }
 
@@ -469,7 +593,7 @@
     <div class="tool-actions">
       <button type="button" class="admin-btn" id="toggle-admin"
         aria-expanded="false" aria-controls="admin-panel">
-        Manage stock
+        Manage stock &amp; Joko
       </button>
 
       <button type="button" class="admin-btn" id="capture-button">
@@ -486,9 +610,9 @@
   panel.innerHTML = `
     <div class="admin-header-bar">
       <div>
-        <h1 class="admin-heading" id="manager-title">Stock Manager</h1>
+        <h1 class="admin-heading" id="manager-title">Catalog, Joko &amp; Board Manager</h1>
         <p class="admin-note">
-          Data dan foto tersimpan di browser ini. Tutup panel untuk melanjutkan slide otomatis.
+          Data tersimpan di browser ini. Saat <strong>Screenshot mode</strong> aktif, katalog berjalan otomatis 1 baris bersama Price List Joko &amp; Free Board.
         </p>
       </div>
 
@@ -503,151 +627,264 @@
       </div>
     </div>
 
-    <div class="admin-layout">
-      <form id="pet-form">
-        <h2 class="admin-section-title" id="form-title">Add pet</h2>
-        <input type="hidden" id="pet-id">
+    <div class="admin-tabs" role="tablist" aria-label="Manager sections">
+      <button type="button" class="tab-button" role="tab" data-tab="pets" aria-selected="true">
+        1. Kelola Pet (Jual / Beli)
+      </button>
+      <button type="button" class="tab-button" role="tab" data-tab="joko" aria-selected="false">
+        2. Price List Jasa Joko
+      </button>
+      <button type="button" class="tab-button" role="tab" data-tab="board" aria-selected="false">
+        3. Free Board (Pengumuman)
+      </button>
+    </div>
+
+    <!-- TAB 1: KELOLA PET -->
+    <div id="tab-panel-pets">
+      <div class="admin-layout">
+        <form id="pet-form">
+          <h2 class="admin-section-title" id="form-title">Add pet</h2>
+          <input type="hidden" id="pet-id">
+
+          <div class="admin-fields">
+            <label class="admin-field full">
+              Pet name
+              <input id="pet-name" type="text"
+                maxlength="60" required placeholder="Raccoon">
+            </label>
+
+            <!-- Rentang Berat untuk Jual / Single atau Any kg untuk Beli -->
+            <div class="admin-field">
+              <label for="pet-weight" id="weight-label">Min Weight (kg)</label>
+              <input id="pet-weight" type="number"
+                min="0.01" max="999999" step="0.01" required placeholder="1.2">
+              <div class="inline-check-wrap" id="any-weight-wrap" hidden>
+                <label class="admin-check">
+                  <input type="checkbox" id="any-weight">
+                  Any kg
+                </label>
+              </div>
+            </div>
+
+            <label class="admin-field" id="max-weight-field">
+              Max Weight (kg) · opsional
+              <input id="pet-max-weight" type="number"
+                min="0.01" max="999999" step="0.01" placeholder="3.5 (kosongkan jika 1 angka)">
+            </label>
+
+            <label class="admin-field" id="stock-field">
+              Stock
+              <input id="pet-stock" type="number"
+                min="0" max="999999" step="1" value="1" required>
+            </label>
+
+            <label class="admin-field">
+              <span id="price-label">Price (Tokens) · opsional jika isi Rp</span>
+              <input id="pet-price" type="number"
+                min="0" max="999999999" step="1" placeholder="500">
+            </label>
+
+            <label class="admin-field">
+              <span id="idr-label">Price (Rupiah / Rp) · opsional jika isi Token</span>
+              <input id="pet-idr" type="number"
+                min="0" max="999999999" step="1" placeholder="15000">
+            </label>
+          </div>
+
+          <!-- Multi-mutation untuk Jual Pet -->
+          <fieldset class="mutation-picker" id="sell-mutation-field">
+            <legend>Mutations (bisa pilih lebih dari satu)</legend>
+            <p class="mutation-hint">
+              Centang semua mutasi yang tersedia pada stok pet ini. Jika tidak ada yang dicentang, akan tampil sebagai <strong>Normal</strong>.
+            </p>
+
+            <div class="mutation-options" style="margin-top:0">
+              ${MUTATIONS.map(
+                (mutation) => `
+                  <label class="admin-check">
+                    <input type="checkbox"
+                      name="sell-mutation" value="${mutation}">
+                    ${mutation}
+                  </label>
+                `,
+              ).join("")}
+            </div>
+          </fieldset>
+
+          <!-- Multi-mutation untuk Beli Pet -->
+          <fieldset class="mutation-picker" id="buy-mutation-field" hidden>
+            <legend>Accepted mutations</legend>
+
+            <label class="admin-check">
+              <input type="checkbox" id="any-mutation" checked>
+              Any mutation
+            </label>
+
+            <div class="mutation-options">
+              ${MUTATIONS.map(
+                (mutation) => `
+                  <label class="admin-check">
+                    <input type="checkbox"
+                      name="wanted-mutation" value="${mutation}">
+                    ${mutation}
+                  </label>
+                `,
+              ).join("")}
+            </div>
+          </fieldset>
+
+          <div class="admin-actions">
+            <button class="admin-btn primary" type="submit" id="save-pet">
+              Save pet
+            </button>
+
+            <button class="admin-btn" type="button" id="reset-form">
+              Clear / Cancel
+            </button>
+          </div>
+        </form>
+
+        <section>
+          <h2 class="admin-section-title">Photo library</h2>
+
+          <label class="admin-field">
+            Upload pet photo
+            <input id="photo-upload" type="file"
+              accept="image/png,image/jpeg,image/webp">
+          </label>
+
+          <div class="traderie-box">
+            <span>Foto pet yang diinginkan tidak ada di perangkat?</span>
+            <a class="admin-btn link-external"
+              href="https://traderie.com"
+              target="_blank"
+              rel="noopener noreferrer">
+              Cari &amp; Download di Traderie.com &#8599;
+            </a>
+          </div>
+
+          <p class="admin-note" style="margin:10px 0">
+            PNG, JPG atau WebP. Maksimal 5 MB per foto.
+            Pilih foto sebelum menyimpan pet. Library dipakai bersama oleh halaman jual dan beli.
+          </p>
+
+          <div class="photo-gallery" id="photo-gallery"></div>
+
+          <div class="photo-selection" id="photo-selection">
+            No photo selected.
+          </div>
+
+          <div class="admin-actions">
+            <button class="admin-btn" type="button" id="clear-photo">
+              Clear selection
+            </button>
+
+            <button class="admin-btn danger" type="button" id="delete-photo">
+              Delete selected photo
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <section class="admin-stock">
+        <div class="stock-header-bar">
+          <h2 class="admin-section-title" id="stock-title" style="margin:0">Your stock</h2>
+          <input type="search" class="stock-search" id="stock-search" placeholder="Cari nama pet...">
+        </div>
+        <div class="stock-list" id="stock-list"></div>
+      </section>
+    </div>
+
+    <!-- TAB 2: PRICE LIST JASA JOKO (CRUD) -->
+    <div id="tab-panel-joko" hidden>
+      <div class="admin-layout">
+        <form id="joko-form">
+          <h2 class="admin-section-title" id="joko-form-title">Tambah Jasa Joko</h2>
+          <input type="hidden" id="joko-id">
+
+          <div class="admin-fields">
+            <label class="admin-field full">
+              Nama Jasa Joko
+              <input id="joko-name" type="text" maxlength="60" required
+                placeholder="Contoh: Joko Mutasi Inferno">
+            </label>
+
+            <label class="admin-field full">
+              Keterangan singkat (opsional)
+              <input id="joko-note" type="text" maxlength="80"
+                placeholder="Contoh: Proses cepat & amanah">
+            </label>
+
+            <label class="admin-field">
+              Harga Token (opsional jika isi Rp)
+              <input id="joko-token" type="number" min="0" max="999999999" step="1"
+                placeholder="150">
+            </label>
+
+            <label class="admin-field">
+              Harga Rupiah / Rp (opsional jika isi Token)
+              <input id="joko-idr" type="number" min="0" max="999999999" step="1"
+                placeholder="10000">
+            </label>
+          </div>
+
+          <div class="admin-actions">
+            <button class="admin-btn primary" type="submit" id="save-joko">
+              Simpan Jasa Joko
+            </button>
+            <button class="admin-btn" type="button" id="reset-joko">
+              Clear / Cancel
+            </button>
+          </div>
+        </form>
+
+        <section>
+          <h2 class="admin-section-title" id="joko-count-title">Daftar Jasa Joko</h2>
+          <p class="admin-note" style="margin-bottom:12px">
+            Daftar ini tampil otomatis di bagian kiri bawah saat <strong>Screenshot mode</strong> aktif.
+          </p>
+          <div class="stock-list" id="joko-admin-list"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- TAB 3: FREE BOARD -->
+    <div id="tab-panel-board" hidden>
+      <form id="board-form" style="max-width:760px">
+        <h2 class="admin-section-title">Pengaturan Free Board (Kanan Bawah Screenshot Mode)</h2>
 
         <div class="admin-fields">
           <label class="admin-field full">
-            Pet name
-            <input id="pet-name" type="text"
-              maxlength="60" required placeholder="Raccoon">
+            Judul Board (Custom)
+            <input id="board-title-input" type="text" maxlength="50" required
+              placeholder="INFO & CARA ORDER">
           </label>
 
-          <div class="admin-field">
-            <label for="pet-weight">Weight (kg)</label>
-            <input id="pet-weight" type="number"
-              min="0.01" max="999999" step="0.01" required>
-            <div class="inline-check-wrap" id="any-weight-wrap" hidden>
-              <label class="admin-check">
-                <input type="checkbox" id="any-weight">
-                Any kg
-              </label>
-            </div>
-          </div>
-
-          <label class="admin-field" id="stock-field">
-            Stock
-            <input id="pet-stock" type="number"
-              min="0" max="999999" step="1" value="1" required>
-          </label>
-
-          <label class="admin-field">
-            <span id="price-label">Price (tokens)</span>
-            <input id="pet-price" type="number"
-              min="0" max="999999999" step="1" required>
+          <label class="admin-field full">
+            Isi Pengumuman / Penjelasan (gunakan tanda "-" di awal baris untuk membuat poin)
+            <textarea id="board-content-input" maxlength="800"
+              placeholder="- Add Roblox: @sonjoritan12&#10;- Join server untuk transaksi"></textarea>
           </label>
         </div>
 
-        <!-- Multi-mutation untuk Jual Pet -->
-        <fieldset class="mutation-picker" id="sell-mutation-field">
-          <legend>Mutations (bisa pilih lebih dari satu)</legend>
-          <p class="mutation-hint">
-            Centang semua mutasi yang tersedia pada stok pet ini. Jika tidak ada yang dicentang, akan tampil sebagai <strong>Normal</strong>.
-          </p>
-
-          <div class="mutation-options" style="margin-top:0">
-            ${MUTATIONS.map(
-              (mutation) => `
-                <label class="admin-check">
-                  <input type="checkbox"
-                    name="sell-mutation" value="${mutation}">
-                  ${mutation}
-                </label>
-              `,
-            ).join("")}
-          </div>
-        </fieldset>
-
-        <!-- Multi-mutation untuk Beli Pet -->
-        <fieldset class="mutation-picker" id="buy-mutation-field" hidden>
-          <legend>Accepted mutations</legend>
-
-          <label class="admin-check">
-            <input type="checkbox" id="any-mutation" checked>
-            Any mutation
-          </label>
-
-          <div class="mutation-options">
-            ${MUTATIONS.map(
-              (mutation) => `
-                <label class="admin-check">
-                  <input type="checkbox"
-                    name="wanted-mutation" value="${mutation}">
-                  ${mutation}
-                </label>
-              `,
-            ).join("")}
-          </div>
-        </fieldset>
-
         <div class="admin-actions">
-          <button class="admin-btn primary" type="submit" id="save-pet">
-            Save pet
-          </button>
-
-          <button class="admin-btn" type="button" id="reset-form">
-            Clear / Cancel
+          <button class="admin-btn primary" type="submit">
+            Simpan Free Board
           </button>
         </div>
       </form>
-
-      <section>
-        <h2 class="admin-section-title">Photo library</h2>
-
-        <label class="admin-field">
-          Upload pet photo
-          <input id="photo-upload" type="file"
-            accept="image/png,image/jpeg,image/webp">
-        </label>
-
-        <div class="traderie-box">
-          <span>Foto pet yang diinginkan tidak ada di perangkat?</span>
-          <a class="admin-btn link-external"
-            href="https://traderie.com"
-            target="_blank"
-            rel="noopener noreferrer">
-            Cari &amp; Download di Traderie.com &#8599;
-          </a>
-        </div>
-
-        <p class="admin-note" style="margin:10px 0">
-          PNG, JPG atau WebP. Maksimal 5 MB per foto.
-          Pilih foto sebelum menyimpan pet. Library dipakai bersama oleh halaman jual dan beli.
-        </p>
-
-        <div class="photo-gallery" id="photo-gallery"></div>
-
-        <div class="photo-selection" id="photo-selection">
-          No photo selected.
-        </div>
-
-        <div class="admin-actions">
-          <button class="admin-btn" type="button" id="clear-photo">
-            Clear selection
-          </button>
-
-          <button class="admin-btn danger" type="button" id="delete-photo">
-            Delete selected photo
-          </button>
-        </div>
-      </section>
     </div>
 
     <p class="admin-message" id="admin-message"
       role="status" aria-live="polite"></p>
-
-    <section class="admin-stock">
-      <h2 class="admin-section-title" id="stock-title">Your stock</h2>
-      <div class="stock-list" id="stock-list"></div>
-    </section>
   `;
 
   workspace.insertBefore(tools, catalog);
   workspace.append(panel);
 
   const form = $("pet-form");
+  const jokoForm = $("joko-form");
+  const boardForm = $("board-form");
 
   function notify(text, error = false) {
     $("admin-message").textContent = text;
@@ -703,11 +940,52 @@
     const pets = Array.isArray(source.pets) ? source.pets : [];
     const requests = Array.isArray(source.requests) ? source.requests : [];
 
+    const services = Array.isArray(source.services)
+      ? source.services.map((srv) => ({
+          id: srv.id || makeId(),
+          name: String(srv.name || "").trim(),
+          note: String(srv.note || "").trim(),
+          tokenPrice:
+            srv.tokenPrice !== null &&
+            srv.tokenPrice !== undefined &&
+            srv.tokenPrice !== ""
+              ? Number(srv.tokenPrice)
+              : null,
+          idrPrice:
+            srv.idrPrice !== null &&
+            srv.idrPrice !== undefined &&
+            srv.idrPrice !== ""
+              ? Number(srv.idrPrice)
+              : null,
+        }))
+      : createDefaultServices();
+
+    const board =
+      source.board && typeof source.board === "object"
+        ? {
+            title: String(source.board.title || "INFO & CARA ORDER"),
+            content: String(source.board.content ?? ""),
+          }
+        : createDefaultBoard();
+
     return {
-      version: 3,
+      version: 4,
 
       pets: pets.map((pet) => {
-        const { age, sold, stock, mutation, mutations, ...remaining } = pet;
+        const {
+          age,
+          sold,
+          stock,
+          mutation,
+          mutations,
+          weight,
+          minWeight,
+          maxWeight,
+          price,
+          tokenPrice,
+          idrPrice,
+          ...remaining
+        } = pet;
 
         const normalizedMutations = Array.isArray(mutations)
           ? mutations.filter((item) => MUTATIONS.includes(item))
@@ -715,8 +993,30 @@
             ? [mutation]
             : [];
 
+        const normalizedMinWeight = Number(minWeight ?? weight ?? 1) || 1;
+        const normalizedMaxWeight =
+          maxWeight !== null &&
+          maxWeight !== undefined &&
+          maxWeight !== "" &&
+          Number(maxWeight) > normalizedMinWeight
+            ? Number(maxWeight)
+            : null;
+
+        const resolvedToken =
+          tokenPrice !== undefined
+            ? tokenPrice
+            : price !== undefined
+              ? Number(price)
+              : null;
+
+        const resolvedIdr = idrPrice !== undefined ? idrPrice : null;
+
         return {
           ...remaining,
+          minWeight: normalizedMinWeight,
+          maxWeight: normalizedMaxWeight,
+          tokenPrice: resolvedToken,
+          idrPrice: resolvedIdr,
           mutations: normalizedMutations,
           stock: Number.isInteger(stock)
             ? Math.max(0, Math.min(999999, stock))
@@ -726,17 +1026,30 @@
         };
       }),
 
-      requests: requests.map((req) => ({
-        ...req,
-        anyWeight: Boolean(req.anyWeight),
-        weight: req.anyWeight ? null : Number(req.weight) || 1,
-        anyMutation: Boolean(req.anyMutation),
-        mutations: Array.isArray(req.mutations)
-          ? req.mutations.filter((item) => MUTATIONS.includes(item))
-          : [],
-      })),
+      requests: requests.map((req) => {
+        const resolvedToken =
+          req.tokenPrice !== undefined
+            ? req.tokenPrice
+            : req.price !== undefined
+              ? Number(req.price)
+              : null;
+
+        return {
+          ...req,
+          anyWeight: Boolean(req.anyWeight),
+          weight: req.anyWeight ? null : Number(req.weight) || 1,
+          tokenPrice: resolvedToken,
+          idrPrice: req.idrPrice !== undefined ? req.idrPrice : null,
+          anyMutation: Boolean(req.anyMutation),
+          mutations: Array.isArray(req.mutations)
+            ? req.mutations.filter((item) => MUTATIONS.includes(item))
+            : [],
+        };
+      }),
 
       photos: Array.isArray(source.photos) ? source.photos : [],
+      services,
+      board,
     };
   }
 
@@ -755,6 +1068,7 @@
     $("pet-weight").required = !anyWeight;
 
     $("any-weight").disabled = busy || !ready || !buying;
+    $("pet-max-weight").disabled = busy || !ready || buying;
 
     $("pet-stock").disabled = busy || !ready || buying;
     $("pet-stock").required = !buying;
@@ -773,9 +1087,11 @@
   function setBusy(value) {
     busy = value;
 
-    panel.querySelectorAll("button, input, select").forEach((control) => {
-      control.disabled = value || !ready;
-    });
+    panel
+      .querySelectorAll("button, input, select, textarea")
+      .forEach((control) => {
+        control.disabled = value || !ready;
+      });
 
     tools.querySelectorAll("[data-view]").forEach((button) => {
       button.disabled = value || !ready;
@@ -803,7 +1119,7 @@
   }
 
   // -------------------------
-  // CARD RENDERING
+  // CARD & BOARD RENDERING
   // -------------------------
 
   function renderVisual(item) {
@@ -835,13 +1151,59 @@
     `;
   }
 
-  function renderPrice(price) {
+  function renderMutationList(mutations) {
+    if (mutations.length <= MAX_VISIBLE_BADGES) {
+      return mutations.map(renderBadge).join("");
+    }
+
+    const visible = mutations.slice(0, MAX_VISIBLE_BADGES);
+    const hiddenCount = mutations.length - MAX_VISIBLE_BADGES;
+
     return `
-      <div class="price" aria-label="${Number(price)} tokens">
-        <svg class="token-icon" aria-hidden="true">
-          <use href="#icon-token"></use>
-        </svg>
-        ${numberFormat.format(price)}
+      ${visible.map(renderBadge).join("")}
+      <span class="mutation mutation--more" title="${escapeHTML(mutations.join(", "))}">
+        +${hiddenCount}
+      </span>
+    `;
+  }
+
+  function renderPriceStack(item) {
+    const hasToken =
+      item.tokenPrice !== null &&
+      item.tokenPrice !== undefined &&
+      Number.isFinite(Number(item.tokenPrice));
+    const hasIdr =
+      item.idrPrice !== null &&
+      item.idrPrice !== undefined &&
+      Number.isFinite(Number(item.idrPrice));
+
+    const tokenText = hasToken ? formatTokenAmount(item.tokenPrice) : "";
+    const idrText = hasIdr ? formatIdrAmount(item.idrPrice) : "";
+    const compactToken = tokenText.length >= 6;
+
+    return `
+      <div class="price-stack">
+        ${
+          hasToken
+            ? `
+          <div class="price${compactToken ? " is-compact" : ""}" aria-label="${Number(item.tokenPrice)} tokens">
+            <svg class="token-icon" aria-hidden="true">
+              <use href="#icon-token"></use>
+            </svg>
+            ${tokenText}
+          </div>
+        `
+            : ""
+        }
+        ${
+          hasIdr
+            ? `
+          <div class="price-idr${!hasToken ? " is-only" : ""}">
+            ${escapeHTML(idrText)}
+          </div>
+        `
+            : ""
+        }
       </div>
     `;
   }
@@ -866,7 +1228,7 @@
           <h2 class="pet-name">${escapeHTML(pet.name)}</h2>
 
           <div class="mutation-list">
-            ${badges.map(renderBadge).join("")}
+            ${renderMutationList(badges)}
           </div>
 
           <div class="pet-bottom">
@@ -874,7 +1236,7 @@
               <div class="stat">
                 <dt>Weight</dt>
                 <dd>
-                  ${numberFormat.format(pet.weight)}
+                  ${formatSellWeight(pet)}
                   <span class="unit">kg</span>
                 </dd>
               </div>
@@ -885,7 +1247,7 @@
               </div>
             </dl>
 
-            ${renderPrice(pet.price)}
+            ${renderPriceStack(pet)}
           </div>
         </div>
       </article>
@@ -911,7 +1273,7 @@
           <h2 class="pet-name">${escapeHTML(pet.name)}</h2>
 
           <div class="mutation-list">
-            ${mutations.map(renderBadge).join("")}
+            ${renderMutationList(mutations)}
           </div>
 
           <div class="buy-weight">
@@ -921,10 +1283,112 @@
 
           <div class="buy-offer">
             <span class="trade-me">ME</span>
-            ${renderPrice(pet.price)}
+            ${renderPriceStack(pet)}
           </div>
         </div>
       </article>
+    `;
+  }
+
+  function renderCaptureBoards() {
+    const jokoListEl = $("capture-joko-list");
+    const boardTitleEl = $("capture-board-title");
+    const boardBodyEl = $("capture-board-body");
+
+    if (jokoListEl) {
+      const services = state.services || [];
+      jokoListEl.classList.toggle("is-dense", services.length > 4);
+
+      if (!services.length) {
+        jokoListEl.innerHTML = `<div class="board-empty">Belum ada daftar jasa Joko.</div>`;
+      } else {
+        jokoListEl.innerHTML = services
+          .map(
+            (srv) => `
+            <div class="joko-item">
+              <div class="joko-info">
+                <div class="joko-name">${escapeHTML(srv.name)}</div>
+                ${srv.note ? `<div class="joko-note">${escapeHTML(srv.note)}</div>` : ""}
+              </div>
+              <div class="joko-prices">
+                ${renderPriceStack(srv)}
+              </div>
+            </div>
+          `,
+          )
+          .join("");
+      }
+    }
+
+    if (boardTitleEl) {
+      boardTitleEl.textContent = state.board?.title || "INFO & CARA ORDER";
+    }
+
+    if (boardBodyEl) {
+      const rawLines = String(state.board?.content ?? "")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      if (!rawLines.length) {
+        boardBodyEl.innerHTML = `<div class="board-empty">Belum ada pengumuman di board.</div>`;
+      } else {
+        boardBodyEl.innerHTML = rawLines
+          .map((line) => {
+            if (/^[-•*]\s+/.test(line)) {
+              const clean = line.replace(/^[-•*]\s+/, "");
+              return `<div class="board-bullet"><span>${escapeHTML(clean)}</span></div>`;
+            }
+            return `<p class="board-line">${escapeHTML(line)}</p>`;
+          })
+          .join("");
+      }
+    }
+  }
+
+  function renderCaptureMarquee() {
+    const viewport = $("marquee-viewport");
+    if (!viewport) return;
+
+    const items = getItems();
+
+    if (!items.length) {
+      viewport.innerHTML = `
+        <div class="marquee-empty">
+          ${
+            currentView === "sell"
+              ? "Belum ada pet yang dijual."
+              : "Belum ada daftar pet yang dicari."
+          }
+        </div>
+      `;
+      return;
+    }
+
+    const baseCards = items.map((item, index) => {
+      const position = String(index + 1).padStart(2, "0");
+      return currentView === "sell"
+        ? renderSellCard(item, position)
+        : renderBuyCard(item, position);
+    });
+
+    // Pastikan minimal 8 kartu per grup agar memenuhi layar 16:9 tanpa ruang kosong
+    const repeatedCards = [];
+    while (repeatedCards.length < 8) {
+      repeatedCards.push(...baseCards);
+    }
+
+    const groupHTML = repeatedCards.join("");
+    const durationSeconds = Math.max(
+      18,
+      Math.round(repeatedCards.length * 3.8),
+    );
+
+    viewport.innerHTML = `
+      <div class="marquee-track" style="--marquee-duration: ${durationSeconds}s">
+        <div class="marquee-group">${groupHTML}</div>
+        <div class="marquee-group" aria-hidden="true">${groupHTML}</div>
+      </div>
     `;
   }
 
@@ -981,7 +1445,7 @@
           <span>
             ${
               currentView === "sell"
-                ? "Tambahkan pet melalui Manage stock."
+                ? "Tambahkan pet melalui Manage stock & Joko."
                 : "Tambahkan pet yang dicari melalui Manage wanted pets."
             }
           </span>
@@ -1005,6 +1469,8 @@
     }
 
     renderSlideControls();
+    renderCaptureMarquee();
+    renderCaptureBoards();
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -1047,22 +1513,51 @@
       : "No photo selected.";
   }
 
+  function formatAdminPriceSummary(item) {
+    const parts = [];
+    if (
+      item.tokenPrice !== null &&
+      item.tokenPrice !== undefined &&
+      Number.isFinite(Number(item.tokenPrice))
+    ) {
+      parts.push(`${numberFormat.format(item.tokenPrice)} tokens`);
+    }
+    if (
+      item.idrPrice !== null &&
+      item.idrPrice !== undefined &&
+      Number.isFinite(Number(item.idrPrice))
+    ) {
+      parts.push(formatIdrAmount(item.idrPrice));
+    }
+    return parts.join(" / ") || "0";
+  }
+
   function renderStock() {
     const buying = currentView === "buy";
-    const items = getItems();
+    const allItems = getItems();
+    const query = stockSearchQuery.trim().toLowerCase();
+    const isFiltering = query.length > 0;
+
+    const filteredItems = isFiltering
+      ? allItems.filter((pet) => pet.name.toLowerCase().includes(query))
+      : allItems;
 
     $("stock-title").textContent =
-      `${buying ? "Wanted pets" : "Your stock"} (${items.length})`;
+      `${buying ? "Wanted pets" : "Your stock"} (${filteredItems.length}${isFiltering ? ` / ${allItems.length}` : ""})`;
 
-    if (!items.length) {
-      $("stock-list").innerHTML = `
-        <p class="admin-note">Belum ada pet.</p>
-      `;
+    if (!allItems.length) {
+      $("stock-list").innerHTML = `<p class="admin-note">Belum ada pet.</p>`;
       return;
     }
 
-    $("stock-list").innerHTML = items
-      .map((pet) => {
+    if (!filteredItems.length) {
+      $("stock-list").innerHTML =
+        `<p class="admin-note">Tidak ditemukan pet dengan kata kunci "${escapeHTML(stockSearchQuery)}".</p>`;
+      return;
+    }
+
+    $("stock-list").innerHTML = filteredItems
+      .map((pet, index) => {
         const mutationText = buying
           ? pet.anyMutation
             ? "Any mutation"
@@ -1074,7 +1569,9 @@
         const weightDisplay =
           buying && pet.anyWeight
             ? "Any kg"
-            : `${numberFormat.format(pet.weight)} kg`;
+            : buying
+              ? `${numberFormat.format(pet.weight)} kg`
+              : `${formatSellWeight(pet)} kg`;
 
         return `
           <div class="stock-row">
@@ -1087,12 +1584,35 @@
               <span class="stock-row-meta">
                 ${weightDisplay}
                 · ${escapeHTML(mutationText)}
-                · ${numberFormat.format(pet.price)} tokens
+                · ${escapeHTML(formatAdminPriceSummary(pet))}
                 ${!buying ? ` · Stock ${pet.stock}` : ""}
               </span>
             </div>
 
             <div class="stock-row-actions">
+              ${
+                !isFiltering
+                  ? `
+                <button type="button" class="order-button"
+                  data-move-pet="${escapeHTML(pet.id)}"
+                  data-dir="-1"
+                  title="Geser ke atas"
+                  aria-label="Geser ${escapeHTML(pet.name)} ke atas"
+                  ${busy || !ready || index === 0 ? "disabled" : ""}>
+                  &#8593;
+                </button>
+                <button type="button" class="order-button"
+                  data-move-pet="${escapeHTML(pet.id)}"
+                  data-dir="1"
+                  title="Geser ke bawah"
+                  aria-label="Geser ${escapeHTML(pet.name)} ke bawah"
+                  ${busy || !ready || index === filteredItems.length - 1 ? "disabled" : ""}>
+                  &#8595;
+                </button>
+              `
+                  : ""
+              }
+
               ${
                 !buying
                   ? `
@@ -1137,14 +1657,97 @@
       .join("");
   }
 
+  function renderJokoAdminList() {
+    const services = state.services || [];
+    $("joko-count-title").textContent = `Daftar Jasa Joko (${services.length})`;
+
+    if (!services.length) {
+      $("joko-admin-list").innerHTML =
+        `<p class="admin-note">Belum ada jasa Joko.</p>`;
+      return;
+    }
+
+    $("joko-admin-list").innerHTML = services
+      .map(
+        (srv, index) => `
+        <div class="stock-row">
+          <div class="stock-row-info">
+            <span class="stock-row-name">${escapeHTML(srv.name)}</span>
+            <span class="stock-row-meta">
+              ${srv.note ? `${escapeHTML(srv.note)} · ` : ""}${escapeHTML(formatAdminPriceSummary(srv))}
+            </span>
+          </div>
+
+          <div class="stock-row-actions">
+            <button type="button" class="order-button"
+              data-move-joko="${escapeHTML(srv.id)}"
+              data-dir="-1"
+              title="Geser ke atas"
+              ${busy || !ready || index === 0 ? "disabled" : ""}>
+              &#8593;
+            </button>
+            <button type="button" class="order-button"
+              data-move-joko="${escapeHTML(srv.id)}"
+              data-dir="1"
+              title="Geser ke bawah"
+              ${busy || !ready || index === services.length - 1 ? "disabled" : ""}>
+              &#8595;
+            </button>
+            <button type="button" class="admin-btn"
+              data-edit-joko="${escapeHTML(srv.id)}"
+              ${busy || !ready ? "disabled" : ""}>
+              Edit
+            </button>
+            <button type="button" class="admin-btn danger"
+              data-delete-joko="${escapeHTML(srv.id)}"
+              ${busy || !ready ? "disabled" : ""}>
+              Delete
+            </button>
+          </div>
+        </div>
+      `,
+      )
+      .join("");
+  }
+
+  function syncBoardFormInputs() {
+    $("board-title-input").value = state.board?.title || "";
+    $("board-content-input").value = state.board?.content || "";
+  }
+
   function renderAll() {
     renderCatalog();
     renderGallery();
     renderStock();
+    renderJokoAdminList();
+    syncBoardFormInputs();
   }
 
   // -------------------------
-  // VIEW + FORM
+  // ADMIN TABS
+  // -------------------------
+
+  function switchAdminTab(tabName) {
+    activeAdminTab = tabName;
+
+    panel.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.setAttribute("aria-selected", String(btn.dataset.tab === tabName));
+    });
+
+    $("tab-panel-pets").hidden = tabName !== "pets";
+    $("tab-panel-joko").hidden = tabName !== "joko";
+    $("tab-panel-board").hidden = tabName !== "board";
+  }
+
+  panel.addEventListener("click", (event) => {
+    const tabBtn = event.target.closest("[data-tab]");
+    if (tabBtn) {
+      switchAdminTab(tabBtn.dataset.tab);
+    }
+  });
+
+  // -------------------------
+  // VIEW + PET FORM
   // -------------------------
 
   function resetForm() {
@@ -1177,18 +1780,21 @@
     });
 
     $("toggle-admin").textContent = buying
-      ? "Manage wanted pets"
-      : "Manage stock";
+      ? "Manage wanted, Joko & Board"
+      : "Manage stock, Joko & Board";
 
-    $("manager-title").textContent = buying
-      ? "Wanted Pet Manager"
-      : "Stock Manager";
+    $("weight-label").textContent = buying ? "Weight (kg)" : "Min Weight (kg)";
 
     $("price-label").textContent = buying
-      ? "Tokens I will pay"
-      : "Price (tokens)";
+      ? "Offer Tokens · opsional jika isi Rp"
+      : "Price (Tokens) · opsional jika isi Rp";
+
+    $("idr-label").textContent = buying
+      ? "Offer Rupiah (Rp) · opsional jika isi Token"
+      : "Price (Rupiah / Rp) · opsional jika isi Token";
 
     $("any-weight-wrap").hidden = !buying;
+    $("max-weight-field").hidden = buying;
     $("stock-field").hidden = buying;
     $("sell-mutation-field").hidden = buying;
     $("buy-mutation-field").hidden = !buying;
@@ -1213,7 +1819,7 @@
       buying ? "Wanted pet catalog" : "Pet stock catalog",
     );
 
-    document.title = buying ? "Wanted Pet Catalog" : "Pet Stock Catalog";
+    document.title = `${titleText} · @sonjoritan12`;
   }
 
   function switchView(view) {
@@ -1240,6 +1846,11 @@
   $("any-weight").addEventListener("change", syncFormControls);
   $("any-mutation").addEventListener("change", syncFormControls);
 
+  $("stock-search").addEventListener("input", (event) => {
+    stockSearchQuery = event.target.value;
+    renderStock();
+  });
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
 
@@ -1251,8 +1862,17 @@
     const id = $("pet-id").value;
     const name = $("pet-name").value.trim();
     const anyWeight = buying && $("any-weight").checked;
-    const weight = anyWeight ? null : Number($("pet-weight").value);
-    const price = Number($("pet-price").value);
+    const minWeight = anyWeight ? null : Number($("pet-weight").value);
+
+    const rawMaxWeight = $("pet-max-weight").value.trim();
+    const maxWeight =
+      !buying && rawMaxWeight !== "" ? Number(rawMaxWeight) : null;
+
+    const rawToken = $("pet-price").value.trim();
+    const rawIdr = $("pet-idr").value.trim();
+    const tokenPrice = rawToken !== "" ? Number(rawToken) : null;
+    const idrPrice = rawIdr !== "" ? Number(rawIdr) : null;
+
     const stock = Number($("pet-stock").value);
 
     const sellMutations = [
@@ -1268,12 +1888,36 @@
       !name ||
       name.length > 60 ||
       (!anyWeight &&
-        (!Number.isFinite(weight) || weight <= 0 || weight > 999999)) ||
-      !Number.isInteger(price) ||
-      price < 0 ||
-      price > 999999999
+        (!Number.isFinite(minWeight) || minWeight <= 0 || minWeight > 999999))
     ) {
-      notify("Isi data pet dengan benar.", true);
+      notify("Isi nama dan berat pet dengan benar.", true);
+      return;
+    }
+
+    if (
+      maxWeight !== null &&
+      (!Number.isFinite(maxWeight) ||
+        maxWeight < minWeight ||
+        maxWeight > 999999)
+    ) {
+      notify("Max Weight harus lebih besar atau sama dengan Min Weight.", true);
+      return;
+    }
+
+    if (tokenPrice === null && idrPrice === null) {
+      notify("Isi minimal salah satu harga (Token atau Rupiah).", true);
+      return;
+    }
+
+    if (
+      (tokenPrice !== null &&
+        (!Number.isInteger(tokenPrice) ||
+          tokenPrice < 0 ||
+          tokenPrice > 999999999)) ||
+      (idrPrice !== null &&
+        (!Number.isInteger(idrPrice) || idrPrice < 0 || idrPrice > 999999999))
+    ) {
+      notify("Nominal harga Token atau Rupiah tidak valid.", true);
       return;
     }
 
@@ -1295,17 +1939,21 @@
     const item = {
       id: id || makeId(),
       name,
-      weight,
-      price,
+      tokenPrice,
+      idrPrice,
       photoId: selectedPhotoId,
 
       ...(buying
         ? {
             anyWeight,
+            weight: minWeight,
             anyMutation,
             mutations: anyMutation ? [] : wantedMutations,
           }
         : {
+            minWeight,
+            maxWeight:
+              maxWeight !== null && maxWeight > minWeight ? maxWeight : null,
             stock,
             mutations: sellMutations,
           }),
@@ -1343,11 +1991,32 @@
   $("stock-list").addEventListener("click", (event) => {
     if (busy || !ready) return;
 
+    const moveButton = event.target.closest("[data-move-pet]");
     const editButton = event.target.closest("[data-edit]");
     const deleteButton = event.target.closest("[data-delete]");
     const quantityButton = event.target.closest("[data-quantity]");
 
     const key = currentView === "sell" ? "pets" : "requests";
+
+    if (moveButton) {
+      if (moveButton.disabled) return;
+      const id = moveButton.dataset.movePet;
+      const dir = Number(moveButton.dataset.dir);
+
+      runAction(async () => {
+        const next = structuredClone(state);
+        const list = next[key];
+        const idx = list.findIndex((item) => item.id === id);
+        const targetIdx = idx + dir;
+
+        if (idx === -1 || targetIdx < 0 || targetIdx >= list.length) return;
+
+        [list[idx], list[targetIdx]] = [list[targetIdx], list[idx]];
+        await commit(next);
+        notify("Urutan pet diperbarui.");
+      });
+      return;
+    }
 
     if (quantityButton && currentView === "sell") {
       if (quantityButton.disabled) return;
@@ -1386,10 +2055,19 @@
 
       $("pet-id").value = pet.id;
       $("pet-name").value = pet.name;
-      $("pet-price").value = pet.price;
+      $("pet-price").value =
+        pet.tokenPrice !== null && pet.tokenPrice !== undefined
+          ? pet.tokenPrice
+          : "";
+      $("pet-idr").value =
+        pet.idrPrice !== null && pet.idrPrice !== undefined ? pet.idrPrice : "";
 
       if (currentView === "sell") {
-        $("pet-weight").value = pet.weight;
+        $("pet-weight").value = pet.minWeight ?? pet.weight ?? "";
+        $("pet-max-weight").value =
+          pet.maxWeight !== null && pet.maxWeight !== undefined
+            ? pet.maxWeight
+            : "";
         $("pet-stock").value = pet.stock;
 
         const activeMutations = Array.isArray(pet.mutations)
@@ -1442,6 +2120,179 @@
         notify("Pet dihapus. Foto tetap ada di library.");
       });
     }
+  });
+
+  // -------------------------
+  // JOKO SERVICES CRUD
+  // -------------------------
+
+  function resetJokoForm() {
+    jokoForm.reset();
+    $("joko-id").value = "";
+    $("joko-form-title").textContent = "Tambah Jasa Joko";
+    $("save-joko").textContent = "Simpan Jasa Joko";
+  }
+
+  jokoForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (busy || !ready || !jokoForm.reportValidity()) return;
+
+    const id = $("joko-id").value;
+    const name = $("joko-name").value.trim();
+    const note = $("joko-note").value.trim();
+    const rawToken = $("joko-token").value.trim();
+    const rawIdr = $("joko-idr").value.trim();
+
+    const tokenPrice = rawToken !== "" ? Number(rawToken) : null;
+    const idrPrice = rawIdr !== "" ? Number(rawIdr) : null;
+
+    if (!name || name.length > 60) {
+      notify("Nama jasa Joko wajib diisi.", true);
+      return;
+    }
+
+    if (tokenPrice === null && idrPrice === null) {
+      notify(
+        "Isi minimal salah satu harga Jasa Joko (Token atau Rupiah).",
+        true,
+      );
+      return;
+    }
+
+    if (
+      (tokenPrice !== null &&
+        (!Number.isInteger(tokenPrice) ||
+          tokenPrice < 0 ||
+          tokenPrice > 999999999)) ||
+      (idrPrice !== null &&
+        (!Number.isInteger(idrPrice) || idrPrice < 0 || idrPrice > 999999999))
+    ) {
+      notify("Nominal harga Jasa Joko tidak valid.", true);
+      return;
+    }
+
+    const serviceItem = {
+      id: id || makeId(),
+      name,
+      note,
+      tokenPrice,
+      idrPrice,
+    };
+
+    runAction(async () => {
+      const next = structuredClone(state);
+      next.services = Array.isArray(next.services) ? next.services : [];
+
+      if (id) {
+        const idx = next.services.findIndex((item) => item.id === id);
+        if (idx === -1) {
+          notify("Item jasa ini sudah tidak ada.", true);
+          return;
+        }
+        next.services[idx] = serviceItem;
+      } else {
+        next.services.push(serviceItem);
+      }
+
+      await commit(next);
+      resetJokoForm();
+      notify(id ? "Jasa Joko diperbarui." : "Jasa Joko ditambahkan.");
+    });
+  });
+
+  $("reset-joko").addEventListener("click", () => {
+    resetJokoForm();
+    notify("Form Jasa Joko dibersihkan.");
+  });
+
+  $("joko-admin-list").addEventListener("click", (event) => {
+    if (busy || !ready) return;
+
+    const moveBtn = event.target.closest("[data-move-joko]");
+    const editBtn = event.target.closest("[data-edit-joko]");
+    const deleteBtn = event.target.closest("[data-delete-joko]");
+
+    if (moveBtn) {
+      if (moveBtn.disabled) return;
+      const id = moveBtn.dataset.moveJoko;
+      const dir = Number(moveBtn.dataset.dir);
+
+      runAction(async () => {
+        const next = structuredClone(state);
+        const list = next.services;
+        const idx = list.findIndex((item) => item.id === id);
+        const targetIdx = idx + dir;
+
+        if (idx === -1 || targetIdx < 0 || targetIdx >= list.length) return;
+
+        [list[idx], list[targetIdx]] = [list[targetIdx], list[idx]];
+        await commit(next);
+        notify("Urutan Jasa Joko diperbarui.");
+      });
+      return;
+    }
+
+    if (editBtn) {
+      const srv = state.services.find(
+        (item) => item.id === editBtn.dataset.editJoko,
+      );
+      if (!srv) return;
+
+      $("joko-id").value = srv.id;
+      $("joko-name").value = srv.name;
+      $("joko-note").value = srv.note || "";
+      $("joko-token").value =
+        srv.tokenPrice !== null && srv.tokenPrice !== undefined
+          ? srv.tokenPrice
+          : "";
+      $("joko-idr").value =
+        srv.idrPrice !== null && srv.idrPrice !== undefined ? srv.idrPrice : "";
+
+      $("joko-form-title").textContent = "Edit Jasa Joko";
+      $("save-joko").textContent = "Update Jasa Joko";
+      $("joko-name").focus();
+      notify(`Editing ${srv.name}.`);
+      return;
+    }
+
+    if (deleteBtn) {
+      const srv = state.services.find(
+        (item) => item.id === deleteBtn.dataset.deleteJoko,
+      );
+      if (!srv || !window.confirm(`Hapus jasa "${srv.name}"?`)) return;
+
+      runAction(async () => {
+        const next = structuredClone(state);
+        next.services = next.services.filter((item) => item.id !== srv.id);
+        await commit(next);
+        if ($("joko-id").value === srv.id) resetJokoForm();
+        notify("Jasa Joko dihapus.");
+      });
+    }
+  });
+
+  // -------------------------
+  // FREE BOARD FORM
+  // -------------------------
+
+  boardForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (busy || !ready || !boardForm.reportValidity()) return;
+
+    const title = $("board-title-input").value.trim();
+    const content = $("board-content-input").value;
+
+    if (!title) {
+      notify("Judul board wajib diisi.", true);
+      return;
+    }
+
+    runAction(async () => {
+      const next = structuredClone(state);
+      next.board = { title, content };
+      await commit(next);
+      notify("Free Board berhasil disimpan.");
+    });
   });
 
   // -------------------------
@@ -1641,7 +2492,7 @@
 
         if (
           !window.confirm(
-            "Timpa seluruh data stok, daftar beli, dan foto saat ini dengan file backup?",
+            "Timpa seluruh data stok, daftar beli, jasa Joko, board, dan foto saat ini dengan file backup?",
           )
         ) {
           return;
@@ -1652,6 +2503,7 @@
 
         await commit(restored);
         resetForm();
+        resetJokoForm();
 
         notify("Backup berhasil dipulihkan.");
       } catch (error) {
@@ -1676,6 +2528,7 @@
       !autoEnabled ||
       document.hidden ||
       !panel.hidden ||
+      document.body.classList.contains("capture-mode") ||
       getPageCount() <= 1
     ) {
       return;
@@ -1742,7 +2595,7 @@
       window.setTimeout(() => {
         toast.hidden = true;
       }, 450);
-    }, 2400);
+    }, 2500);
   }
 
   function leaveCapture() {
@@ -1761,6 +2614,8 @@
     $("toggle-admin").setAttribute("aria-expanded", "false");
 
     document.body.classList.add("capture-mode");
+    renderCaptureMarquee();
+    renderCaptureBoards();
     showCaptureToast();
 
     if (document.activeElement instanceof HTMLElement) {
@@ -1786,7 +2641,10 @@
       return;
     }
 
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+    if (
+      !document.body.classList.contains("capture-mode") &&
+      (event.key === "ArrowRight" || event.key === "ArrowLeft")
+    ) {
       event.preventDefault();
       changeSlide(event.key === "ArrowRight" ? 1 : -1);
     }
@@ -1820,7 +2678,11 @@
 
       touchStart = null;
 
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      if (
+        !document.body.classList.contains("capture-mode") &&
+        Math.abs(dx) > 50 &&
+        Math.abs(dx) > Math.abs(dy)
+      ) {
         lastTap = 0;
         changeSlide(dx < 0 ? 1 : -1);
         return;
@@ -1861,6 +2723,7 @@
   async function initialize() {
     setBusy(true);
     updateViewUI();
+    switchAdminTab("pets");
 
     try {
       db = await openDatabase();
@@ -1875,11 +2738,12 @@
       setBusy(false);
 
       resetForm();
+      resetJokoForm();
       renderAll();
       restartAutoSlide();
 
       notify(
-        "Siap. Perubahan tersimpan di browser ini. Slide otomatis berjalan saat panel ditutup.",
+        "Siap. Perubahan tersimpan di browser ini. Klik Screenshot mode untuk tampilan Live 1 baris berjalan + Joko + Free Board.",
       );
     } catch (error) {
       console.error(error);

@@ -4,11 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Katalog jual dan beli pet dengan pengelolaan stok dan slide otomatis.">
+    <meta name="description" content="Katalog jual dan beli pet, price list jasa Joko, dan board pengumuman.">
 
-    <title>Pet Stock Catalog</title>
+    <title>Pet Stock Catalog · @sonjoritan12</title>
 
-    <!-- Font tebal & jelas untuk keterbacaan di layar kecil / TikTok Live -->
+    <!-- Font tebal & jelas untuk keterbacaan di 1/3 layar HP / TikTok Live -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
@@ -24,19 +24,21 @@
 
             --page: #06080c;
             --canvas: #090d14;
-            --card: #111926;
-            --image-area: #0c121c;
+            --panel-bg: #0d1420;
+            --card: #111a28;
+            --image-area: #0b111b;
 
-            --border: #2a3952;
-            --border-soft: #1c283b;
+            --border: #2a3a54;
+            --border-soft: #1b273b;
 
             --text: #ffffff;
             --text-soft: #e2ecfa;
-            --muted: #98a9c2;
+            --muted: #96a8c2;
             --blue: #59a7ff;
             --blue-light: #bfe0ff;
 
             --token: #1aff53;
+            --idr: #ffd166;
         }
 
         *,
@@ -173,7 +175,7 @@
             content: "";
 
             position: absolute;
-            z-index: 4;
+            z-index: 5;
 
             top: 0;
             left: 0;
@@ -198,8 +200,8 @@
             justify-content: space-between;
             gap: 1cqw;
 
-            padding: 0.65cqw 1cqw 0.45cqw;
-            background: linear-gradient(180deg, #0f1724 0%, #090d14 100%);
+            padding: 0.55cqw 0.9cqw;
+            background: linear-gradient(180deg, #101929 0%, #090d14 100%);
             border-bottom: 1px solid var(--border-soft);
         }
 
@@ -213,16 +215,16 @@
             gap: 0.55cqw;
 
             color: var(--blue-light);
-            font-size: 0.95cqw;
+            font-size: 1.02cqw;
             font-weight: 800;
-            letter-spacing: 0.1em;
+            letter-spacing: 0.09em;
             text-transform: uppercase;
         }
 
         .capture-mode-tag::before {
             content: "";
-            width: 0.5cqw;
-            height: 0.5cqw;
+            width: 0.55cqw;
+            height: 0.55cqw;
             border-radius: 50%;
             background: var(--token);
             box-shadow: 0 0 8px var(--token);
@@ -231,31 +233,29 @@
         .roblox-badge {
             display: inline-flex;
             align-items: center;
-            gap: 0.45cqw;
+            gap: 0.5cqw;
 
-            padding: 0.25cqw 0.7cqw;
-            border: 1px solid #3c5880;
-            border-radius: 0.4cqw;
-            background: #132033;
+            padding: 0.25cqw 0.75cqw;
+            border: 1px solid #3f5e8a;
+            border-radius: 0.42cqw;
+            background: #142238;
 
             color: #ffffff;
-            font-size: 1.05cqw;
+            font-size: 1.12cqw;
             font-weight: 800;
             letter-spacing: 0.01em;
         }
 
         .roblox-badge-label {
             color: var(--blue);
-            font-size: 0.75cqw;
+            font-size: 0.78cqw;
             font-weight: 800;
             letter-spacing: 0.1em;
             text-transform: uppercase;
         }
 
         /* =========================
-           GRID
-           6 columns × 3 rows
-           18 cards per slide
+           NORMAL GRID (6 columns × 3 rows)
         ========================= */
 
         .pet-grid {
@@ -272,8 +272,265 @@
             padding: 0.75cqw;
         }
 
+        body.capture-mode .pet-grid {
+            display: none;
+        }
+
         /* =========================
-           PET CARD
+           CAPTURE MODE LAYOUT:
+           1) Single-row Infinite Marquee
+           2) Bottom Split: Jasa Joko (Left) + Free Board (Right)
+        ========================= */
+
+        .capture-stage {
+            display: none;
+            flex: 1;
+            min-height: 0;
+            flex-direction: column;
+            gap: 0.65cqw;
+            padding: 0.65cqw 0.8cqw 0.75cqw;
+        }
+
+        body.capture-mode .capture-stage {
+            display: flex;
+        }
+
+        .marquee-viewport {
+            width: 100%;
+            height: 24.8cqw;
+            flex-shrink: 0;
+            overflow: hidden;
+            position: relative;
+
+            border-radius: 0.55cqw;
+            background: #070b11;
+            border: 1px solid var(--border-soft);
+            padding: 0.45cqw 0;
+        }
+
+        .marquee-track {
+            display: flex;
+            width: max-content;
+            height: 100%;
+            will-change: transform;
+            animation: marquee-scroll var(--marquee-duration, 32s) linear infinite;
+        }
+
+        .marquee-group {
+            display: flex;
+            align-items: stretch;
+            gap: 0.65cqw;
+            padding-right: 0.65cqw;
+            height: 100%;
+        }
+
+        .marquee-group .pet-card {
+            width: 15.2cqw;
+            height: 100%;
+            flex-shrink: 0;
+        }
+
+        .marquee-empty {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-size: 1.25cqw;
+            font-weight: 700;
+        }
+
+        @keyframes marquee-scroll {
+            0% {
+                transform: translate3d(0, 0, 0);
+            }
+
+            100% {
+                transform: translate3d(-50%, 0, 0);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .marquee-track {
+                animation-duration: 90s;
+            }
+        }
+
+        /* =========================
+           BOTTOM SPLIT: JASA JOKO & FREE BOARD
+        ========================= */
+
+        .live-boards {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 0.75cqw;
+        }
+
+        .board-box {
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 0.65cqw;
+        }
+
+        .board-header {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6cqw;
+
+            padding: 0.55cqw 0.85cqw;
+            background: #131e30;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .board-title {
+            margin: 0;
+            color: #ffffff;
+            font-size: 1.08cqw;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .board-pill {
+            flex-shrink: 0;
+            padding: 0.18cqw 0.5cqw;
+            border-radius: 0.3cqw;
+            background: #1c314f;
+            border: 1px solid #3c6094;
+            color: var(--blue-light);
+            font-size: 0.68cqw;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        /* Jasa Joko List */
+        .joko-list {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-auto-rows: minmax(0, 1fr);
+            gap: 0.45cqw;
+            padding: 0.6cqw 0.75cqw;
+        }
+
+        .joko-list.is-dense {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .joko-item {
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65cqw;
+
+            padding: 0.45cqw 0.7cqw;
+            background: #111b2b;
+            border: 1px solid var(--border-soft);
+            border-radius: 0.45cqw;
+        }
+
+        .joko-info {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.14cqw;
+        }
+
+        .joko-name {
+            color: #ffffff;
+            font-size: 1.05cqw;
+            font-weight: 800;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .joko-note {
+            color: var(--muted);
+            font-size: 0.74cqw;
+            font-weight: 600;
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .joko-prices {
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 0.16cqw;
+        }
+
+        /* Free Board Content */
+        .free-board-body {
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            padding: 0.7cqw 0.85cqw;
+
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 0.48cqw;
+        }
+
+        .board-line {
+            margin: 0;
+            color: var(--text-soft);
+            font-size: 0.98cqw;
+            font-weight: 700;
+            line-height: 1.32;
+            overflow-wrap: anywhere;
+        }
+
+        .board-bullet {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.45cqw;
+            color: #ffffff;
+            font-size: 0.98cqw;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .board-bullet::before {
+            content: "";
+            width: 0.38cqw;
+            height: 0.38cqw;
+            margin-top: 0.44cqw;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: var(--blue);
+        }
+
+        .board-empty {
+            color: var(--muted);
+            font-size: 0.9cqw;
+            font-weight: 600;
+        }
+
+        /* =========================
+           PET CARD (SHARED BY GRID & MARQUEE)
         ========================= */
 
         .pet-card {
@@ -329,9 +586,9 @@
             top: 0.4cqw;
             left: 0.5cqw;
 
-            color: #8fa4c2;
+            color: #93a8c7;
 
-            font-size: 0.68cqw;
+            font-size: 0.7cqw;
             font-weight: 800;
 
             letter-spacing: 0.08em;
@@ -351,15 +608,15 @@
             align-items: center;
             justify-content: center;
 
-            gap: 0.3cqw;
+            gap: 0.25cqw;
             padding-top: 0.4cqw;
 
             color: #567091;
         }
 
         .photo-placeholder svg {
-            width: 3cqw;
-            height: 3cqw;
+            width: 2.8cqw;
+            height: 2.8cqw;
             flex-shrink: 0;
 
             stroke-width: 1.2;
@@ -382,7 +639,7 @@
 
             display: block;
 
-            padding: 0.9cqw 0.55cqw 0.3cqw;
+            padding: 0.85cqw 0.55cqw 0.3cqw;
 
             object-fit: contain;
         }
@@ -396,16 +653,16 @@
             flex-shrink: 0;
             min-width: 0;
 
-            padding: 0.5cqw 0.55cqw 0.48cqw;
+            padding: 0.48cqw 0.55cqw 0.46cqw;
         }
 
         .pet-name {
-            margin: 0 0 0.32cqw;
+            margin: 0 0 0.3cqw;
             overflow: hidden;
 
             color: #ffffff;
 
-            font-size: 1.18cqw;
+            font-size: 1.15cqw;
             line-height: 1.15;
             font-weight: 800;
 
@@ -425,30 +682,23 @@
             align-content: flex-start;
 
             gap: 0.2cqw;
-            max-height: 2.55cqw;
-            overflow-y: auto;
-            scrollbar-width: none;
-        }
-
-        .mutation-list::-webkit-scrollbar {
-            display: none;
         }
 
         .mutation {
             display: inline-flex;
             align-items: center;
 
-            gap: 0.22cqw;
+            gap: 0.2cqw;
 
-            min-height: 1.12cqw;
+            min-height: 1.08cqw;
             max-width: 100%;
 
-            padding: 0.16cqw 0.32cqw;
+            padding: 0.14cqw 0.3cqw;
 
             border: 1px solid;
             border-radius: 0.22cqw;
 
-            font-size: 0.6cqw;
+            font-size: 0.58cqw;
             line-height: 1;
             font-weight: 800;
 
@@ -459,8 +709,8 @@
         .mutation::before {
             content: "";
 
-            width: 0.24cqw;
-            height: 0.24cqw;
+            width: 0.22cqw;
+            height: 0.22cqw;
             flex-shrink: 0;
 
             border-radius: 50%;
@@ -515,8 +765,18 @@
             border-color: #5e7291;
         }
 
+        .mutation--more {
+            color: #ffffff;
+            background: #1d3557;
+            border-color: #4b7bb8;
+        }
+
+        .mutation--more::before {
+            display: none;
+        }
+
         /* =========================
-           WEIGHT, STOCK & PRICE
+           WEIGHT, STOCK & DUAL PRICE (TOKEN + IDR)
         ========================= */
 
         .pet-bottom {
@@ -526,15 +786,16 @@
 
             gap: 0.3cqw;
 
-            margin-top: 0.4cqw;
-            padding-top: 0.38cqw;
+            margin-top: 0.36cqw;
+            padding-top: 0.34cqw;
 
             border-top: 1px solid var(--border);
         }
 
         .pet-stats {
             display: flex;
-            gap: 0.55cqw;
+            gap: 0.48cqw;
+            min-width: 0;
 
             margin: 0;
         }
@@ -542,14 +803,15 @@
         .stat {
             display: flex;
             flex-direction: column;
+            min-width: 0;
 
-            gap: 0.14cqw;
+            gap: 0.12cqw;
         }
 
         .stat dt {
             color: var(--muted);
 
-            font-size: 0.54cqw;
+            font-size: 0.52cqw;
             line-height: 1;
             font-weight: 700;
 
@@ -562,7 +824,7 @@
 
             color: #ffffff;
 
-            font-size: 0.92cqw;
+            font-size: 0.84cqw;
             line-height: 1.1;
             font-weight: 800;
 
@@ -573,8 +835,17 @@
         .unit {
             color: var(--muted);
 
-            font-size: 0.6cqw;
+            font-size: 0.56cqw;
             font-weight: 700;
+        }
+
+        .price-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: flex-end;
+            gap: 0.14cqw;
+            flex-shrink: 0;
         }
 
         .price {
@@ -582,23 +853,48 @@
             align-items: center;
             justify-content: flex-end;
 
-            gap: 0.25cqw;
+            gap: 0.22cqw;
 
             color: var(--blue-light);
 
-            font-size: 1.28cqw;
+            font-size: 1.08cqw;
             line-height: 1;
             font-weight: 800;
 
-            letter-spacing: -0.03em;
+            letter-spacing: -0.02em;
 
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
         }
 
+        .price.is-compact {
+            font-size: 0.94cqw;
+        }
+
+        .price-idr {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+
+            color: var(--idr);
+
+            font-size: 0.88cqw;
+            line-height: 1.05;
+            font-weight: 800;
+
+            letter-spacing: -0.02em;
+
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .price-idr.is-only {
+            font-size: 1.04cqw;
+        }
+
         .token-icon {
-            width: 1.05cqw;
-            height: 1.05cqw;
+            width: 0.92cqw;
+            height: 0.92cqw;
             flex-shrink: 0;
 
             color: var(--token);
@@ -619,7 +915,7 @@
         }
 
         .pet-card.is-sold .pet-info {
-            opacity: 0.48;
+            opacity: 0.5;
         }
 
         .pet-card.is-sold .sold-label {
@@ -634,7 +930,7 @@
 
             color: #ffffff;
 
-            font-size: 1.65cqw;
+            font-size: 1.6cqw;
             font-weight: 800;
             letter-spacing: 0.16em;
 
@@ -642,7 +938,7 @@
         }
 
         .sold-label span {
-            padding: 0.3cqw 0.65cqw;
+            padding: 0.28cqw 0.62cqw;
 
             border-top: 2px solid #b5c4d8;
             border-bottom: 2px solid #b5c4d8;
@@ -653,25 +949,25 @@
         /* =========================
            BUY CARD
            YOU → Pet
-           ME  → Token offer
+           ME  → Token / IDR offer
         ========================= */
 
         .buy-card .pet-visual {
-            padding-top: 1cqw;
+            padding-top: 0.95cqw;
         }
 
         .trade-you {
             position: absolute;
             z-index: 1;
 
-            top: 0.38cqw;
+            top: 0.36cqw;
             left: 50%;
 
             transform: translateX(-50%);
 
             color: #bfe0ff;
 
-            font-size: 0.78cqw;
+            font-size: 0.76cqw;
             font-weight: 800;
             letter-spacing: 0.14em;
         }
@@ -681,7 +977,7 @@
         }
 
         .buy-weight {
-            margin-top: 0.34cqw;
+            margin-top: 0.3cqw;
 
             color: var(--muted);
             font-size: 0.72cqw;
@@ -695,13 +991,13 @@
 
         .buy-offer {
             display: flex;
-            align-items: center;
+            align-items: flex-end;
             justify-content: space-between;
 
-            gap: 0.4cqw;
+            gap: 0.35cqw;
 
-            margin-top: 0.36cqw;
-            padding-top: 0.36cqw;
+            margin-top: 0.32cqw;
+            padding-top: 0.32cqw;
 
             border-top: 1px solid var(--border);
         }
@@ -709,7 +1005,7 @@
         .trade-me {
             color: #b7f2b1;
 
-            font-size: 0.78cqw;
+            font-size: 0.76cqw;
             font-weight: 800;
             letter-spacing: 0.12em;
         }
@@ -819,14 +1115,14 @@
             left: 50%;
             transform: translateX(-50%);
 
-            padding: 10px 16px;
+            padding: 10px 18px;
             border: 1px solid #3d5a82;
             border-radius: 999px;
-            background: rgb(13 22 36 / 94%);
+            background: rgb(13 22 36 / 95%);
             color: #e6f0ff;
             font-size: 12px;
-            font-weight: 600;
-            box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+            font-weight: 700;
+            box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
 
             transition: opacity 0.4s ease;
             pointer-events: none;
@@ -864,7 +1160,6 @@
 
         /* =========================
            MOBILE
-           Catalog remains 6 × 3
         ========================= */
 
         @media (max-width: 640px) {
@@ -911,11 +1206,16 @@
             .slide-controls,
             .admin-tools,
             .admin-panel,
-            .capture-toast {
+            .capture-toast,
+            .pet-grid {
                 display: none !important;
             }
 
             .capture-header {
+                display: flex !important;
+            }
+
+            .capture-stage {
                 display: flex !important;
             }
 
@@ -960,7 +1260,7 @@
             </div>
 
             <div class="toolbar-note">
-                16:9 canvas · 18 pets per slide · auto 8s
+                16:9 canvas · 18 pets/slide · Screenshot Mode: 1-row marquee + Joko + Board
             </div>
         </header>
 
@@ -977,15 +1277,41 @@
                 </div>
             </div>
 
+            <!-- Normal 6x3 Grid -->
             <div class="pet-grid">
                 <div class="catalog-empty">
                     <strong>Loading catalog...</strong>
                     <span>Memuat data pet dari browser.</span>
                 </div>
             </div>
+
+            <!-- Screenshot Mode Stage: 1-Row Infinite Marquee + Joko Price List + Free Board -->
+            <div class="capture-stage" id="capture-stage">
+                <div class="marquee-viewport" id="marquee-viewport"></div>
+
+                <div class="live-boards">
+                    <!-- Kiri Bawah: Price List Jasa Joko -->
+                    <section class="board-box" aria-label="Jasa Joko Price List">
+                        <header class="board-header">
+                            <h2 class="board-title">Jasa Joko · Price List</h2>
+                            <span class="board-pill">Trusted Service</span>
+                        </header>
+                        <div class="joko-list" id="capture-joko-list"></div>
+                    </section>
+
+                    <!-- Kanan Bawah: Free Board Custom -->
+                    <section class="board-box" aria-label="Free Board">
+                        <header class="board-header">
+                            <h2 class="board-title" id="capture-board-title">Info &amp; Cara Order</h2>
+                            <span class="board-pill">Board</span>
+                        </header>
+                        <div class="free-board-body" id="capture-board-body"></div>
+                    </section>
+                </div>
+            </div>
         </section>
 
-        <!-- Slide controls -->
+        <!-- Slide controls (Normal mode) -->
         <nav class="slide-controls" aria-label="Catalog slides">
             <button class="slide-button" type="button" data-page="previous" aria-label="Previous slide" disabled>
                 &#8592;
@@ -1002,8 +1328,7 @@
 
         <noscript>
             <p>
-                Aktifkan JavaScript untuk menggunakan katalog dan
-                pengelolaan pet.
+                Aktifkan JavaScript untuk menggunakan katalog dan pengelolaan pet.
             </p>
         </noscript>
     </main>
